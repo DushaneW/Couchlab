@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Couchlab</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Sections">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 24" aria-hidden="true"><rect x="1" y="1" width="30" height="18" rx="3"/><path d="M10 23h12"/></svg>
+      <span>Couchlab</span>
+    </div>
+    <a href="#setup" data-view="setup">Setup</a>
+    <a href="#connect" data-view="connect">Connect</a>
+    <a href="#measure" data-view="measure">Measure</a>
+    <a href="#changes" data-view="changes">Changes</a>
+    <a href="#history" data-view="history">History</a>
+    <a href="#tv" data-view="tv">TV app</a>
+    <div class="rail-foot">
+      <p id="version"></p>
+      <button type="button" class="quiet small" id="quit">Quit Couchlab</button>
+    </div>
+  </nav>
+
+  <main>
+    <section class="screen" id="screen" aria-live="polite">
+      <div class="glass">
+        <p class="screen-state" id="screen-state">Looking for adb…</p>
+        <h1 id="screen-title">No TV connected</h1>
+        <p class="screen-detail" id="screen-detail"></p>
+      </div>
+      <div class="stand" aria-hidden="true"></div>
+    </section>
+
+    <div id="notice" class="notice" role="status" hidden></div>
+
+    <!-- Setup assistant -->
+    <section class="view" id="view-setup" hidden>
+      <h2>Set up Couchlab</h2>
+      <p class="lede">Five steps from a new TV to a first measurement. Nothing on the TV is changed during setup, except installing the Couchlab TV app if you choose to.</p>
+      <ol class="steps">
+        <li id="step-adb">
+          <h3>1. Android platform-tools</h3>
+          <p class="hint">Couchlab talks to the TV through <code>adb</code>, Google's free debugging tool. It is not included with Couchlab because Google's licence must be accepted by you.</p>
+          <div id="setup-adb"></div>
+        </li>
+        <li id="step-platform">
+          <h3>2. Turn on debugging on the TV</h3>
+          <fieldset class="row" id="platform-choice">
+            <legend class="sr">Your TV</legend>
+            <label class="check"><input type="radio" name="platform" value="google_tv"> Google TV</label>
+            <label class="check"><input type="radio" name="platform" value="android_tv"> Android TV</label>
+            <label class="check"><input type="radio" name="platform" value="fire_tv"> Fire TV</label>
+            <label class="check"><input type="radio" name="platform" value="other"> Not sure</label>
+          </fieldset>
+          <div id="platform-steps"></div>
+        </li>
+        <li id="step-find">
+          <h3>3. Find and connect the TV</h3>
+          <p class="hint">Couchlab asks adb which TVs announce wireless debugging on this network (Android 11+). It does not scan your network. Older TVs and Fire TV: enter the address under Connect.</p>
+          <div class="row"><button type="button" id="discover">Look for TVs</button><a href="#connect">Enter an address instead</a></div>
+          <div id="discovered"></div>
+        </li>
+        <li id="step-check">
+          <h3>4. What works on this TV</h3>
+          <div id="setup-doctor"><p class="hint">Connect a TV first.</p></div>
+        </li>
+        <li id="step-companion">
+          <h3>5. Optional: the Couchlab TV app</h3>
+          <p class="hint">A remote-friendly home screen and ambient screensaver. Measurements and changes work without it.</p>
+          <div id="setup-companion"></div>
+        </li>
+      </ol>
+      <div class="row">
+        <a class="button" href="#measure" id="setup-measure">Take a first measurement</a>
+        <button type="button" class="quiet" id="setup-finish">Finish setup</button>
+      </div>
+    </section>
+
+    <!-- Connect -->
+    <section class="view" id="view-connect" hidden>
+      <h2>Connect a TV</h2>
+      <div class="cols">
+        <div>
+          <h3>adb</h3>
+          <div id="adb-status"></div>
+          <form id="adb-form" class="row">
+            <label for="adb-path">adb location</label>
+            <input id="adb-path" placeholder="Detect automatically" autocomplete="off">
+            <button>Save</button>
+          </form>
+          <p class="hint">No adb yet? <a href="#setup">Get it in the setup assistant.</a></p>
+        </div>
+        <div>
+          <h3>Devices</h3>
+          <div id="device-list"></div>
+          <button class="quiet" id="refresh-devices" type="button">Refresh list</button>
+        </div>
+      </div>
+      <div id="doctor"></div>
+      <div class="cols">
+        <form id="connect-form">
+          <h3>Network debugging</h3>
+          <p class="hint">Android TV 9–10 and many Google TV sets: Settings → Device preferences → About → press Build seven times, then Developer options → Network debugging.</p>
+          <label for="connect-address">TV address</label>
+          <div class="row"><input id="connect-address" placeholder="192.168.1.20" autocomplete="off" required><button>Connect</button></div>
+        </form>
+        <form id="pair-form">
+          <h3>Wireless debugging (Android 11+)</h3>
+          <p class="hint">On the TV: Developer options → Wireless debugging → Pair device with pairing code. Enter the address and port from that screen, not the one on the main Wireless debugging screen.</p>
+          <label for="pair-address">Pairing address</label>
+          <input id="pair-address" placeholder="192.168.1.20:37123" autocomplete="off" required>
+          <label for="pair-code">Pairing code</label>
+          <div class="row"><input id="pair-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 digits" autocomplete="off" required><button>Pair</button></div>
+          <p class="hint">After pairing, connect with the address shown on the main Wireless debugging screen.</p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Measure -->
+    <section class="view" id="view-measure" hidden>
+      <h2>Measure this TV</h2>
+      <p class="lede">Couchlab reads what the TV reports, times cold app launches, and saves everything on this computer. Nothing is changed on the TV, except that the apps you choose are closed and reopened.</p>
+      <h3>Quick scan</h3>
+      <p class="hint">Storage and memory used by each app, and which apps start with the TV. One read, a few seconds, no apps are opened.</p>
+      <div class="row"><button type="button" id="quick-scan">Scan now</button></div>
+      <div id="scan-out"></div>
+      <h3>Full measurement</h3>
+      <form id="measure-form">
+        <fieldset>
+          <legend>Apps to time</legend>
+          <p class="hint">Each app is force-stopped and opened several times. Pick the ones you use most.</p>
+          <div id="app-picker" class="picker"><p class="hint">Connect a TV to see its apps.</p></div>
+        </fieldset>
+        <div class="row">
+          <label for="runs">Launches per app</label>
+          <input id="runs" type="number" min="3" max="20" value="5">
+          <label class="check"><input type="checkbox" id="ambient"> Also test the Couchlab ambient scene (10 s)</label>
+        </div>
+        <label class="check"><input type="checkbox" id="deep"> Deep scan: include the quick scan and a navigation test on the Couchlab home screen</label>
+        <button id="measure-start">Start measuring</button>
+      </form>
+      <div id="job" class="job" hidden></div>
+      <div id="result"></div>
+    </section>
+
+    <!-- Changes -->
+    <section class="view" id="view-changes" hidden>
+      <h2>Changes</h2>
+      <p class="lede">Every change is planned first, saved to a journal on this computer before it is made, checked afterwards, and can be undone from History.</p>
+      <h3>Profiles</h3>
+      <p class="hint"><strong>Optimize</strong> measures first, shows the plan, waits for your confirmation, applies, then measures again and compares. <strong>Review</strong> only shows the plan.</p>
+      <div id="profiles" class="profiles"></div>
+      <div class="row">
+        <label for="profile-import" class="quiet-label">Import a profile (.json)</label>
+        <input type="file" id="profile-import" accept="application/json,.json">
+      </div>
+      <div id="optimize-setup" hidden>
+        <h3 id="optimize-title"></h3>
+        <div id="optimize-disable"></div>
+        <fieldset>
+          <legend>Apps to time before and after (up to 3, optional)</legend>
+          <div id="optimize-measure" class="picker"></div>
+        </fieldset>
+        <div class="row"><button type="button" id="optimize-start">Measure, then show the plan</button><button type="button" class="quiet" id="optimize-close">Close</button></div>
+      </div>
+      <div id="optimize-job" class="job" hidden></div>
+      <div id="plan"></div>
+      <h3>Apps on this TV</h3>
+      <p class="hint">Disabling hides an app and stops it running; nothing is uninstalled. Couchlab refuses packages the TV needs to work and to be repaired. Select apps, then review the plan.</p>
+      <div class="row">
+        <input id="pkg-filter" placeholder="Search apps" autocomplete="off" aria-label="Search apps">
+        <select id="app-sort" aria-label="Sort apps"><option value="name">Name</option><option value="storage">Most storage</option><option value="memory">Most memory now</option></select>
+        <select id="app-show" aria-label="Show apps"><option value="enabled">Enabled</option><option value="disabled">Disabled</option><option value="user">Installed by you</option><option value="all">All</option></select>
+      </div>
+      <div id="package-list"></div>
+      <div class="row"><button id="plan-disable" type="button">Review selected changes</button><span class="hint" id="selection-count"></span></div>
+    </section>
+
+    <!-- History -->
+    <section class="view" id="view-history" hidden>
+      <h2>History</h2>
+      <h3>Your TVs</h3>
+      <div id="registry"></div>
+      <h3>Measurements</h3>
+      <div id="diagnoses"></div>
+      <form id="compare-form" class="row">
+        <label for="cmp-before">First</label><select id="cmp-before"></select>
+        <label for="cmp-after">Second</label><select id="cmp-after"></select>
+        <button>Compare</button>
+      </form>
+      <p class="hint">Two measurements of the same TV are compared as before/after; measurements of two different TVs side by side.</p>
+      <div id="compare-out"></div>
+      <h3>Restore center</h3>
+      <p class="hint">Every change Couchlab made, with the state before and after. Undo all of a journal or only the entries you choose.</p>
+      <div id="journals"></div>
+      <div id="journal-out"></div>
+      <h3>Data on this computer</h3>
+      <label class="check"><input type="checkbox" id="keep-history"> Keep measurements and scans after Couchlab closes</label>
+      <p class="hint">Change journals are always kept while they contain changes you can undo. Everything is stored only on this computer.</p>
+      <div class="row">
+        <button type="button" class="quiet" id="delete-history">Delete measurement history</button>
+        <button type="button" class="quiet" id="delete-everything">Delete everything</button>
+      </div>
+    </section>
+
+    <!-- TV app -->
+    <section class="view" id="view-tv" hidden>
+      <h2>Couchlab on the TV</h2>
+      <p class="lede">The TV app is a remote-friendly home screen and ambient screensaver. Installing it changes nothing on the TV until you turn something on.</p>
+      <div id="companion"><p class="hint">Connect a TV to see whether the app is installed.</p></div>
+      <h3>Open on the TV</h3>
+      <div class="row">
+        <button type="button" data-open="home">Open home screen</button>
+        <button type="button" data-open="ambient">Open ambient scene</button>
+        <button type="button" data-open="settings">Open settings</button>
+      </div>
+      <h3>Send a wallpaper</h3>
+      <p class="hint">PNG, JPEG or WebP up to 25 MB. It appears in the TV app under Settings → Scene → Your images.</p>
+      <form id="wallpaper-form" class="row">
+        <input type="file" id="wallpaper-file" accept="image/png,image/jpeg,image/webp" required>
+        <button>Send to TV</button>
+      </form>
+    </section>
+  </main>
+</div>
+</body>
+</html>

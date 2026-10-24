@@ -1,0 +1,213 @@
+{
+  "_comment": "Synthetic device for tests. Output formats follow the documented formats of getprop, wm, df, pm, cmd package, am and dumpsys; values are invented and were NOT captured from real hardware.",
+  "devices": [
+    {
+      "serial": "SIMTV0001",
+      "state": "device",
+      "model": "Sim Google TV"
+    }
+  ],
+  "props": {
+    "ro.product.manufacturer": "SimVendor",
+    "ro.product.model": "Sim Google TV",
+    "ro.product.device": "simtv",
+    "ro.build.version.release": "12",
+    "ro.build.version.sdk": "31",
+    "ro.build.fingerprint": "simvendor/simtv/simtv:12/SIM1.231001.001/1:user/release-keys",
+    "ro.build.version.security_patch": "2026-08-01",
+    "ro.product.cpu.abi": "armeabi-v7a",
+    "ro.board.platform": "sim",
+    "ro.serialno": "SIMTV0001",
+    "ro.product.cpu.abilist": "armeabi-v7a,armeabi"
+  },
+  "features": [
+    "android.software.leanback",
+    "android.hardware.type.television",
+    "android.software.live_tv"
+  ],
+  "packages": {
+    "android": {
+      "system": true,
+      "enabled": true
+    },
+    "com.android.systemui": {
+      "system": true,
+      "enabled": true,
+      "apk_bytes": 20000000,
+      "data_bytes": 2000000,
+      "cache_bytes": 1000000,
+      "boot": false,
+      "pss_kb": 95000
+    },
+    "com.android.tv.settings": {
+      "system": true,
+      "enabled": true
+    },
+    "com.android.shell": {
+      "system": true,
+      "enabled": true
+    },
+    "com.google.android.gms": {
+      "system": true,
+      "enabled": true,
+      "apk_bytes": 250000000,
+      "data_bytes": 180000000,
+      "cache_bytes": 60000000,
+      "boot": true,
+      "pss_kb": 210000
+    },
+    "com.android.vending": {
+      "system": true,
+      "enabled": true
+    },
+    "com.android.providers.settings": {
+      "system": true,
+      "enabled": true
+    },
+    "com.google.android.leanback.ime": {
+      "system": true,
+      "enabled": true
+    },
+    "com.android.bluetooth": {
+      "system": true,
+      "enabled": true
+    },
+    "com.google.android.tungsten.setupwraith": {
+      "system": true,
+      "enabled": true
+    },
+    "com.google.android.apps.tv.launcherx": {
+      "system": true,
+      "enabled": true,
+      "apk_bytes": 60000000,
+      "data_bytes": 90000000,
+      "cache_bytes": 25000000,
+      "boot": true,
+      "pss_kb": 152000
+    },
+    "com.google.android.youtube.tv": {
+      "system": true,
+      "enabled": true,
+      "leanback": ".app.home.TvShell",
+      "apk_bytes": 98000000,
+      "data_bytes": 310000000,
+      "cache_bytes": 120000000,
+      "boot": true,
+      "pss_kb": 186000
+    },
+    "com.google.android.youtube.tvmusic": {
+      "system": true,
+      "enabled": true,
+      "leanback": ".MainActivity",
+      "apk_bytes": 45000000,
+      "data_bytes": 64000000,
+      "cache_bytes": 30000000,
+      "boot": false
+    },
+    "com.google.android.apps.tv.dreamx": {
+      "system": true,
+      "enabled": true
+    },
+    "com.example.vendor.analytics": {
+      "system": true,
+      "enabled": true,
+      "apk_bytes": 12000000,
+      "data_bytes": 48000000,
+      "cache_bytes": 2000000,
+      "boot": true,
+      "pss_kb": 38000
+    },
+    "com.example.vendor.promo": {
+      "system": true,
+      "enabled": true,
+      "leanback": ".PromoActivity",
+      "apk_bytes": 30000000,
+      "data_bytes": 120000000,
+      "cache_bytes": 85000000,
+      "boot": true,
+      "pss_kb": 64000
+    },
+    "com.mediatek.tvinput": {
+      "system": true,
+      "enabled": true
+    },
+    "org.example.mediaplayer": {
+      "system": false,
+      "enabled": true,
+      "leanback": ".Main",
+      "apk_bytes": 70000000,
+      "data_bytes": 900000000,
+      "cache_bytes": 400000000,
+      "boot": false
+    },
+    "app.couchlab.tv": {
+      "system": false,
+      "enabled": true,
+      "leanback": ".HomeActivity",
+      "version_code": 1,
+      "version_name": "0.1.0",
+      "apk_bytes": 130000,
+      "data_bytes": 40000,
+      "cache_bytes": 12000,
+      "pss_kb": 41230
+    }
+  },
+  "home": "com.google.android.apps.tv.launcherx/.home.HomeActivity",
+  "home_candidates": [
+    "com.google.android.apps.tv.launcherx/.home.HomeActivity"
+  ],
+  "settings": {
+    "secure/default_input_method": "com.google.android.leanback.ime/.LeanbackImeService",
+    "global/window_animation_scale": "1.0"
+  },
+  "supports_set_home": true,
+  "meminfo": "MemTotal:        1983000 kB\nMemFree:          120000 kB\nMemAvailable:     640000 kB\nBuffers:            9000 kB\nCached:           500000 kB\n",
+  "wm_size": "Physical size: 1920x1080\n",
+  "wm_density": "Physical density: 320\n",
+  "df": "Filesystem       1K-blocks    Used Available Use% Mounted on\n/dev/block/dm-6   5039616 4423232    616384  88% /data\n",
+  "process_count": 212,
+  "launch_ms": {
+    "com.google.android.youtube.tv": [
+      1900,
+      1240,
+      1310,
+      1275,
+      1290,
+      1350
+    ],
+    "org.example.mediaplayer": [
+      3100,
+      2980,
+      3020,
+      2950,
+      3060,
+      3010
+    ],
+    "app.couchlab.tv": [
+      400,
+      310,
+      322,
+      298,
+      305,
+      315
+    ]
+  },
+  "gfxinfo": "Applications Graphics Acceleration Info:\n\n** Graphics info for pid 4242 [app.couchlab.tv] **\n\nStats since: 1000ns\nTotal frames rendered: 300\nJanky frames: 6 (2.00%)\n50th percentile: 8ms\n90th percentile: 12ms\n95th percentile: 14ms\n99th percentile: 21ms\nNumber Missed Vsync: 1\n",
+  "app_meminfo": "Applications Memory Usage (in Kilobytes):\n\n App Summary\n  TOTAL PSS:    41230            TOTAL RSS:    98000\n",
+  "connect_ok": true,
+  "pair_code": "123456",
+  "diskstats_free": "Data-Free: 616384K / 5039616K total = 12% free\n",
+  "apk_version_code": 3,
+  "mdns": [
+    {
+      "name": "adb-SIMTV0001-AbCdEf",
+      "type": "_adb-tls-pairing._tcp",
+      "address": "192.168.1.30:37123"
+    },
+    {
+      "name": "adb-SIMTV0001-AbCdEf",
+      "type": "_adb-tls-connect._tcp",
+      "address": "192.168.1.30:40555"
+    }
+  ]
+}

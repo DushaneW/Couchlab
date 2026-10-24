@@ -1,0 +1,5 @@
+desktop/target/
+tv/build/
+target-windows/
+*.keystore
+*.jks
