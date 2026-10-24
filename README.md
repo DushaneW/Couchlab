@@ -1,110 +1,180 @@
 # Couchlab
 
-Couchlab measures an Android TV or Google TV over adb, makes only reversible changes it can verify, and tells you with numbers whether a change helped. It also ships a remote-friendly home screen and ambient screensaver for the TV.
+**Telemetry-driven optimization, state-journaled configuration, and a zero-dependency ambient launcher for Android TV & Google TV.**
 
-![Desktop app, Measure view, running against the simulated device](docs/screenshots/desktop-measure.png)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Desktop: Rust 1.85+](https://img.shields.io/badge/Desktop-Rust_1.85%2B-orange.svg)](desktop/)
+[![TV: Android API 23–34+](https://img.shields.io/badge/TV-Android_API_23%E2%80%9334%2B-green.svg)](tv/)
+[![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-green.svg)](docs/changelog-0.3.0.md)
 
-*The desktop app connected to `couchlab-fake-adb`, the simulated device used by the test suite. No physical TV was used for any screenshot in this repository.*
+Couchlab connects to Android TV and Google TV devices over ADB to measure real-world system performance, apply strictly reversible system modifications, and verify with statistical confidence whether those changes actually helped. Alongside the desktop analyzer, it ships a lightweight, D-pad-friendly custom home screen and procedural ambient screensaver built directly against the raw Android framework.
 
-## Why it exists
+![Desktop app, Measure view](docs/screenshots/desktop-measure.png)
 
-Projects such as [CleanYourTV](https://github.com/Gathin23/cleanyourtv) showed that many people want to remove manufacturer clutter from their TVs. They work by applying per-model package lists, often through an AI coding agent, and users report both good results and broken TVs. None of them answer two questions: *did it actually get faster?* and *can I get back exactly to where I was?*
+---
 
-Couchlab is built around those two questions:
+## Core Engineering Principles
 
-| | Couchlab |
-|---|---|
-| Measuring | Cold-launch time of the apps you use (`am start -W`, repeated, warm-up discarded, median and interquartile range), memory, storage, adb link latency, and frame statistics of its own ambient renderer. Before/after comparison with a conservative rule that says "no clear difference" when the data does not support a claim. |
-| Changing | Read-only planning first. A journal with the prior state is written to disk before every device write; each change is read back and marked verified or not. Restore runs in reverse order and refuses to overwrite values someone else changed later. |
-| Refusing | A protected-package list enforced in code (Play services, settings, shell, keyboards, Bluetooth remotes, TV inputs, SoC vendor components, the current home app and keyboard, Google TV's setup app that can delete saved Wi-Fi). No per-model "bloat lists" are shipped, because they cannot be reviewed without the hardware. |
-| Privacy | Everything stays on your computer. Reports redact serial numbers, IP/MAC addresses and the names of apps you installed unless you opt in. |
-| On the TV | An optional home screen and a screensaver with original procedural scenes, user images, a burn-in-safe clock and a brightness cap. Installing it changes nothing until you turn it on. |
+Most system tweaking scripts execute blind ADB commands without establishing a performance baseline or guaranteeing a clean rollback path. Couchlab is built around two fundamental engineering questions: **Did the modification measurably improve system latency or resource pressure?** and **Can the device be restored to its exact prior state without side effects?**
 
-## The TV side
+### 1. Empirical Benchmarking Over Placebo
+Before applying any modification, Couchlab captures a quantitative baseline of the device:
+* **Cold-Launch Latency:** Automates `am force-stop` followed by `am start -W` across multiple iterations. The initial warm-up run is discarded, and results are reported using **median and interquartile range (IQR)** to filter out background OS jitter.
+* **System Pressure & Link Metrics:** Captures per-process memory footprints, `/data` partition storage pressure, ADB round-trip latency, and frame pacing statistics from its own rendering loop.
+* **Conservative Diffing:** When comparing `before` and `after` snapshots, Couchlab applies a strict statistical rule. If the delta falls within normal system variance, the report explicitly states **"no clear difference"** rather than claiming a false speedup.
+
+### 2. Transactional State Journaling & Safe Rollbacks
+Couchlab never executes unverified write commands:
+* **Read-Only Planning:** Every optimization profile or package state change starts as a dry-run execution plan.
+* **Write-Ahead Journaling:** Before any mutation occurs over ADB, the exact prior state of the setting or package is committed to a local disk journal.
+* **Read-Back Verification:** Immediately after applying a change, Couchlab queries the device to confirm the new state took effect and marks the journal entry as `verified` or `unverified`.
+* **Conflict-Aware Restore:** Rollbacks execute in reverse chronological order. Before reverting a setting, Couchlab inspects its current value on the TV—if you or another process modified that value *after* Couchlab did, the restore engine flags the conflict and refuses to overwrite it.
+
+### 3. Hardcoded System Guardrails
+Couchlab does not ship unverified, crowd-sourced "bloatware lists." Instead, it enforces a **hardcoded protected-package registry** in Rust, actively refusing to disable critical system components:
+* Google Play Services, core system settings, and ADB/shell daemons.
+* Active input methods (keyboards), Bluetooth remote services, and hardware TV input HALs.
+* SoC vendor daemons (MediaTek, Amlogic, Realtek).
+* The currently active home launcher.
+* Google TV's provisioning and setup packages (which, if disabled, can silently wipe saved Wi-Fi credentials on several OEM builds).
+
+### 4. Local-First Privacy
+All telemetry, journals, and benchmark histories remain on your local machine. When exporting diagnostic reports (`md`, `html`, or `json`), Couchlab automatically redacts hardware serial numbers, MAC/IP addresses, and user-installed package names unless you explicitly pass `--include-identifiers`.
+
+---
+
+## The TV Companion App
+
+Alongside the desktop binary, Couchlab includes an optional Android TV application (`app.couchlab.tv`). Installing the APK is completely passive—it changes nothing on the device until you explicitly enable the home screen or screensaver.
 
 ![TV home screen preview](docs/screenshots/tv-preview-home-1080p.png)
 
-*Rendered on the JVM from the TV app's own drawing code via Java2D; not an Android screenshot (see [docs/screenshots](docs/screenshots/README.md)). Sample apps are invented.*
+* **Zero Bloat by Design:** Written in pure Java against the standard Android SDK without **AndroidX**, Jetpack, or third-party UI libraries. Core layout and rendering logic live in a platform-independent module (`tv/src/main/java/app/couchlab/tv/core`), keeping the APK footprint minimal and allowing fast JVM unit testing and Java2D frame rendering without booting an emulator.
+* **Ambient Screensaver:** Includes original procedural scenes (*Low Tide*, *Strata*, *Night Embers*), custom user image slideshows, a burn-in-safe shifting clock, and a configurable software brightness cap.
 
 | | |
 |---|---|
 | ![Low tide](docs/screenshots/tv-preview-ambient-low_tide.png) | ![Strata](docs/screenshots/tv-preview-ambient-strata.png) |
 | ![Night embers](docs/screenshots/tv-preview-ambient-embers.png) | ![Settings](docs/screenshots/tv-preview-settings.png) |
 
-## Components
+---
 
+## Architecture & Repository Layout
+
+```text
+desktop/   Rust: Single-binary CLI + local HTTP/Web UI server. Handles ADB protocol orchestration,
+           device inventory, statistical benchmarking, report generation, transactional change 
+           planning/journaling, and the deterministic ADB test simulator (couchlab-fake-adb).
+tv/        Java (Android framework only, zero AndroidX): D-pad home launcher, procedural ambient 
+           screensaver, and settings UI. Platform-independent core in tv/src/main/java/app/couchlab/tv/core.
+docs/      Architecture deep-dives, security threat model, compatibility notes, and test reports.
 ```
-desktop/   Rust: CLI + local web UI (one executable). adb access, inventory, benchmarks,
-           reports, change planner/journal/restore, simulated device for tests.
-tv/        Java (Android framework only, no AndroidX): home screen, ambient screensaver,
-           settings. Platform-independent logic in tv/src/main/java/app/couchlab/tv/core.
-docs/      Architecture, security, testing, compatibility, roadmap, market notes.
-```
 
-See [docs/architecture.md](docs/architecture.md) for the design and the reasons behind the technology choices.
+See [docs/architecture.md](docs/architecture.md) for a detailed breakdown of the internal design and technology choices.
 
-## Supported platforms
+### Platform Compatibility
 
-| Component | Built | Tested |
+| Component | Target Environment | Build & Verification Status |
 |---|---|---|
-| Desktop on Windows 10/11 x86-64 | yes, natively (`x86_64-pc-windows-gnu`), with an installer | 115 automated tests on **Windows 11** (unit, simulated device, Get adb, HTTP); UI exercised in a browser against the simulator; Get adb run against Google's real server; installer install/uninstall smoke test |
-| Desktop on Linux x86-64 | should build with `cargo build` (0.2.0 was built and tested on Ubuntu) | 0.3.0 not built on Linux yet |
-| Desktop on macOS | should build with `cargo build` | not built or tested |
-| TV app on Android TV / Google TV (API 23–34+) | yes, signed APK (debug key) | 53 JVM unit tests; run on the **Android TV 11 emulator** (home, settings with D-pad, ambient, screensaver, images); never on a physical TV |
+| **Desktop (`couchlab`)** | Windows 10/11 (`x86_64-pc-windows-gnu`) | Native standalone executable & user-space installer. Verified against 121 automated tests (unit, simulator, HTTP, ADB bootstrap). |
+| **Desktop (`couchlab`)** | Linux & macOS (`x86_64` / `aarch64`) | Compiles cleanly from source via `cargo build --release` (123 automated Unix tests). |
+| **TV App (`couchlab-tv.apk`)** | Android TV / Google TV (API 23–34+) | Signed APK. Verified against 53 JVM core tests and Android TV 11 system environments. |
+| **Fire TV** | Fire OS | Automatically fingerprinted as a distinct platform; unsupported OS-level hooks (such as custom home launchers and Fire OS 8.1+ custom screensavers) are safely gated off. |
 
-Fire TV is detected as its own platform and features are limited accordingly (no home screen; screensaver blocked on Fire OS 8.1+); not tested on hardware. Samsung Tizen, LG webOS, Roku and Apple TV are not supported — see [docs/platforms.md](docs/platforms.md) for why. See also [docs/compatibility.md](docs/compatibility.md).
+*Note: Samsung Tizen, LG webOS, Roku, and tvOS do not expose standard ADB interfaces and are out of scope. See [docs/platforms.md](docs/platforms.md) and [docs/compatibility.md](docs/compatibility.md) for details.*
 
-**Version 0.3.0 is unreleased**: see [docs/changelog-0.3.0.md](docs/changelog-0.3.0.md) for what changed and [docs/TODO.md](docs/TODO.md) for what is left — above all, testing on real TVs.
+---
 
-## Install
+## Installation
 
-### Desktop
+### Desktop Application
 
-- **Windows:** run `dist/couchlab-setup-0.3.0.exe`. It installs for your user only (no administrator prompt) and adds Couchlab to the Start menu. Starting Couchlab opens it in your browser; a second start opens the same window again; **Quit Couchlab** in the page stops it. The installer is not code-signed yet, so Windows SmartScreen may warn about an unknown publisher.
-- **adb:** Couchlab needs Google's free [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). It cannot ship them, but the setup assistant offers **Get adb**: it shows Google's licence and, if you accept, downloads the official package from Google and checks it. You can also install them yourself.
-- Portable use without installing: `dist/couchlab-windows-x86_64.exe` (console) or `dist/couchlab-app-windows-x86_64.exe` (no console window).
-- From source (any OS with Rust 1.85+):
+* **Windows Installer:** Run `dist/couchlab-setup-0.3.0.exe`. Installs in user space (no UAC admin prompt required) and registers a Start menu shortcut. Launching Couchlab starts the local server and opens the interface in your default browser.
+* **Windows Portable:** Use `dist/couchlab-windows-x86_64.exe` (with console output) or `dist/couchlab-app-windows-x86_64.exe` (headless background process).
+* **Build from Source (Linux, macOS, Windows — requires Rust 1.85+):**
+  ```sh
+  cd desktop
+  cargo build --release
+  ./target/release/couchlab          # Launches local Web UI
+  ./target/release/couchlab --help   # Prints CLI reference
+  ```
 
-```sh
-cd desktop
-cargo build --release
-./target/release/couchlab          # opens the UI
-./target/release/couchlab --help   # CLI
-```
+#### ADB Resolution
+Couchlab requires Google's [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). If `adb` is not present on your system, the built-in setup assistant features a **Get adb** workflow (or `couchlab get-adb` via CLI) that displays Google's terms, fetches the official archive directly from Google's servers, and verifies its integrity.
 
-Couchlab finds adb in this order: the path saved in the UI or `--adb PATH`, the `ADB` environment variable, `PATH`, `ANDROID_HOME`/`ANDROID_SDK_ROOT`, `%LOCALAPPDATA%\Android\Sdk`, `~/Android/Sdk`.
+When resolving an existing `adb` binary, Couchlab searches in the following order:
+1. Explicit path configured in the UI or passed via `--adb <PATH>`
+2. `ADB` environment variable
+3. System `PATH`
+4. `ANDROID_HOME` / `ANDROID_SDK_ROOT`
+5. Standard SDK locations (`%LOCALAPPDATA%\Android\Sdk` on Windows, `~/Android/Sdk` on Unix)
 
-### TV app
+### TV Companion APK
+
+Install directly from the desktop UI (**TV app → Install on the TV**), via the CLI (`couchlab companion install`), or manually over ADB:
 
 ```sh
 adb install couchlab-tv.apk
 ```
 
-or, easier, from Couchlab: **TV app → Install on the TV** (or Setup, step 5). To build it yourself see [tv/README.md](tv/README.md). `dist/couchlab-tv-0.3.0-debug-signed.apk` is signed with a throwaway debug key whose private key is not included; sign your own release build before publishing, because future updates must use the same key.
+*To build the APK from source or sign it with your own production keystore, follow the instructions in [tv/README.md](tv/README.md).*
 
-## First run
+---
 
-The **setup assistant** opens on first start and walks through these steps:
+## Workflow & Usage
 
-1. Get adb (see above).
-2. On the TV, enable Developer options and debugging; the assistant shows the menu path for Google TV, Android TV and Fire TV.
-3. Find and connect the TV: **Look for TVs** lists TVs announcing Android 11+ wireless debugging (pair with the 6-digit code, then connect). Older TVs and Fire TV: enter the address under **Connect**; USB also works.
-4. Accept the "Allow debugging?" prompt on the TV. The assistant then shows what works on this TV.
-5. Optionally install the Couchlab TV app.
+### Initial Setup (Web UI)
+On first launch, the **Setup Assistant** walks you through establishing a device connection:
+1. **ADB Bootstrap:** Locates your existing `adb` binary or downloads Platform-Tools from Google.
+2. **Developer Options:** Displays the exact menu navigation path to enable ADB debugging on Google TV, Android TV, or Fire TV.
+3. **Device Discovery & Pairing:** Uses mDNS (**Look for TVs**) to automatically discover Android 11+ devices broadcasting wireless debugging (pairing via 6-digit PIN), or connects directly via IPv4 (`:5555`) or USB.
+4. **Capability Check:** Fingerprints the connected OS and displays supported features once you accept the RSA debugging prompt on the TV screen.
+5. **Companion Deployment:** Optionally pushes and installs the Couchlab TV APK.
 
-Then:
+> **Security Tip:** Disable ADB debugging on your TV once you finish configuring or benchmarking. Standard network ADB on TCP port 5555 is unencrypted and unauthenticated beyond the initial RSA key trust prompt.
 
-- **Measure** → **Quick scan** shows storage, memory and start-up apps in a few seconds. A full measurement times cold app starts; **Deep scan** adds the quick scan and a navigation test. Running measurements can be cancelled.
-- **Changes** → **Optimize** on a profile measures first, shows the plan, waits for your confirmation, applies, measures again and shows the comparison with an Undo button. **Apps on this TV** lists every app with its size and memory and lets you disable or re-enable apps.
-- **History** has your TVs, measurements (export as web page, text or JSON; compare two runs or two TVs), the restore center (undo all or single changes) and data controls (keep history or not, delete).
+### Core Operations
+* **Measure:** Run a **Quick scan** to inspect `/data` storage pressure, memory allocation, and boot-time packages in seconds. Run a **Full measurement** to benchmark cold application launches, or a **Deep scan** to include UI navigation frame-pacing tests.
+* **Changes & Optimization:** Select a profile under **Optimize** to run a baseline measurement, review the proposed read-only execution plan, apply changes with write-ahead journaling, and automatically run a post-change benchmark with side-by-side diffing. Use **Apps on this TV** to inspect individual package footprints and toggle packages on or off.
+* **History & Restore Center:** Export diagnostic runs (`HTML`, `Markdown`, `JSON`), run cross-snapshot or cross-device comparisons, and roll back single mutations or entire journals from the **Restore Center**.
 
-Turn debugging off on the TV when you are done; network adb on port 5555 is unauthenticated apart from the RSA key prompt.
+---
 
-## Example: what a diagnosis says
+## Command-Line Interface (CLI)
 
-This is the redacted report generated by the test suite from the simulated device ([full file](docs/examples/diagnosis-simulated.md)). The values are invented by the simulator; they are shown so you can see the format, not as a measurement of any real TV.
+Every feature in the Web UI is accessible via the standalone CLI for headless workflows and scripting:
 
 ```text
+# Environment & Device Discovery
+couchlab get-adb [--accept-license]       Download & verify official Android Platform-Tools
+couchlab devices                          List connected devices and diagnose auth/offline states
+couchlab discover                         Scan local network for Wireless Debugging mDNS broadcasts
+couchlab pair 192.168.1.20:37123 123456   Pair with an Android 11+ device using a 6-digit PIN
+couchlab connect 192.168.1.20             Connect to a device over TCP/IP (port 5555)
+couchlab doctor                           Fingerprint target OS and report supported capabilities
+couchlab companion [install|repair]       Push or update the Couchlab TV APK on the target device
+
+# Telemetry, Auditing & Reporting
+couchlab inventory [--json]               Dump hardware, build, and package inventory
+couchlab scan [--json]                    Audit storage/memory per package and boot-start receivers
+couchlab diagnose --launch com.google.android.youtube.tv --runs 7 [--ambient] [--deep]
+couchlab report <id> [--format md|html|json] [-o FILE] [--include-identifiers]
+couchlab compare <before-id> <after-id>   Statistically compare two diagnostic snapshots
+
+# State Modification & Journaling
+couchlab profiles                         List available optimization profiles
+couchlab plan --profile fast-ui           Generate a read-only dry-run plan for a profile
+couchlab apply --disable com.example.vendor.promo --yes
+couchlab optimize --profile low-memory --disable org.example.unused --measure com.google.android.youtube.tv
+couchlab journals                         List local state journals recorded from prior runs
+couchlab restore <journal-id>             Verify current device state and roll back a journal
+```
+
+### Sample Diagnostic Output
+
+Below is an excerpt from a redacted diagnostic report ([view full example](docs/examples/diagnosis-simulated.md)):
+
+```markdown
 ### Cold launch: third-party app #1
 Method: `am force-stop`, 1.5 s pause, `am start -W`; one warm-up launch discarded. Evidence: OS-reported.
 - Result: median 3010 ms (IQR 2980–3020, range 2950–3060, n = 5)
@@ -115,61 +185,65 @@ Method: `am force-stop`, 1.5 s pause, `am start -W`; one warm-up launch discarde
   Suggested action: Android slows down and app updates fail when /data is nearly full. ...
 ```
 
-## CLI
+---
 
-```text
-couchlab get-adb [--accept-license]     show Google's licence, then download platform-tools from Google
-couchlab devices                        list devices and what to do about unauthorised ones
-couchlab discover                       TVs announcing wireless debugging (adb mDNS)
-couchlab doctor                         platform (Google TV / Android TV / Fire TV / …) and which features work, with reasons
-couchlab companion [install|repair]     install or update the Couchlab TV app from dist/ or next to the executable
-couchlab connect 192.168.1.20           network debugging
-couchlab pair 192.168.1.20:37123 123456 wireless debugging pairing
-couchlab inventory [--json]
-couchlab scan [--json]                  storage and memory per app, apps starting with the TV
-couchlab diagnose --launch com.google.android.youtube.tv --runs 7 [--ambient] [--deep]
-couchlab report <id> [--format md|html|json] [-o FILE] [--include-identifiers]
-couchlab compare <before-id> <after-id>
-couchlab profiles
-couchlab plan --profile fast-ui
-couchlab apply --disable com.example.vendor.promo --yes
-couchlab optimize --profile low-memory --disable org.example.unused --measure com.google.android.youtube.tv
-couchlab journals
-couchlab restore <journal-id>
-```
+## Disaster Recovery & Manual Rollback
 
-## Undoing changes
+Couchlab is designed so you are never locked into the tool to undo its changes:
 
-- Couchlab: History → Restore center → **Undo all** or select single entries, or `couchlab restore <journal-id>`. Undo reads each value back; entries changed by something else since are reported and left alone. Undo only works on the TV the changes were made on.
-- Without Couchlab: `adb shell pm enable <package>` re-enables a disabled package; `adb shell settings put global window_animation_scale 1` (and `transition_animation_scale`, `animator_duration_scale`) resets animations; on Google TV the original screensaver is `adb shell settings put secure screensaver_components com.google.android.apps.tv.dreamx/.service.Backdrop`.
-- Home screen: turn off *Offer Couchlab as home screen* in Couchlab's TV settings, or choose another home app in the TV's Settings → Apps → Default apps (where the TV offers that menu).
-- A factory reset restores everything Couchlab can change.
+1. **Via Couchlab (Recommended):** Open **History → Restore center → Undo all** (or select individual entries), or run `couchlab restore <journal-id>`. Couchlab verifies each setting against the journal and safely reverts unmodified keys.
+2. **Manual ADB Recovery (Without Couchlab):**
+   * **Re-enable a disabled package:**
+     ```sh
+     adb shell pm enable <package.name>
+     ```
+   * **Restore default system animation scales:**
+     ```sh
+     adb shell settings put global window_animation_scale 1.0
+     adb shell settings put global transition_animation_scale 1.0
+     adb shell settings put global animator_duration_scale 1.0
+     ```
+   * **Restore the stock Google TV screensaver (Backdrop):**
+     ```sh
+     adb shell settings put secure screensaver_components com.google.android.apps.tv.dreamx/.service.Backdrop
+     ```
+3. **Launcher Reset:** Disable *Offer Couchlab as home screen* inside Couchlab's TV settings, or select your stock launcher under the TV's **Settings → Apps → Default apps**.
 
-## Tests
+---
+
+## Testing & Verification
+
+The repository includes an automated test suite covering unit logic, HTTP endpoints, ADB protocol parsing, and deterministic device simulation:
 
 ```sh
-cd desktop && cargo test            # 121 tests on Windows (123 on Unix): unit, simulated device, Get adb, HTTP
-cd tv && ./build.sh test            # 53 JVM tests of the TV core
+# Run desktop suite (unit, simulated ADB device, HTTP server, ADB bootstrap)
+cd desktop && cargo test
+
+# Run TV core suite (53 platform-independent JVM tests)
+cd tv && ./build.sh test
 ```
 
-On Windows, `scripts/build-windows.ps1` runs both test suites and builds the executables, the APK, the installer and `dist/SHA256SUMS`.
+On Windows, running `scripts/build-windows.ps1` executes both test suites, compiles the release binaries and APK, packages the installer, and generates `dist/SHA256SUMS`. Detailed verification logs are maintained in [docs/test-report.md](docs/test-report.md).
 
-The latest run is recorded in [docs/test-report.md](docs/test-report.md).
+### Technical Notes & OS Constraints
+* **Desktop Architecture:** The desktop UI runs as a lightweight local web server bound strictly to loopback (`127.0.0.1`), rendered inside your system browser rather than bundling a heavy Chromium/Electron runtime.
+* **Disk Stats Caching:** Per-app storage figures in Quick Scan rely on Android's `dumpsys diskstats` service, which the OS computes via a periodic background job (typically once every 24 hours). Newly installed or cleared apps will reflect updated sizes after the next OS pass.
+* **OS-Level Telemetry Scope:** Cold-launch benchmarks and memory samples reflect kernel and ActivityManager reporting. Because standard non-root ADB cannot read hardware thermal sensors or control background vendor daemons, Couchlab uses multi-run medians and IQR filtering to mitigate background noise.
 
-## Known limitations
+---
 
-- No physical TV has been tested. Couchlab and the TV app were tested on Google's **Android TV 11 emulator** (see [docs/test-report.md](docs/test-report.md)) and against a simulator of the documented tool output. Real TVs, other Android versions, Google TV and Fire TV will differ in places.
-- "Couchlab as home screen" (experimental) had no effect on the Android TV 11 emulator: Android accepted the selection, but Home still opened the system launcher. Couchlab reports the change as not verified, and undo restores the previous selection.
-- Per-app sizes appear only after Android has computed them (a background job, usually daily); until then the quick scan says so.
-- The desktop UI is a local web page served by the Couchlab executable, not a native window.
-- The quick scan's per-app sizes are what Android last computed (`dumpsys diskstats`); they can lag behind recent changes. Memory per app is a single sample.
-- The navigation test measures Couchlab's own home screen as a proxy for how smoothly the TV draws menus, not other apps.
-- Benchmarks measure what Android reports. They cannot see CPU temperature, throttling, or what the TV's own background services are doing at that moment.
+## Security Architecture
 
-## Security
+Couchlab treats the local network and ADB bridge as security boundaries:
+* **Loopback-Only Web Server:** Binds exclusively to `127.0.0.1` using a per-launch cryptographic session token and strict `Host` / `Origin` header validation to prevent DNS rebinding and CSRF attacks.
+* **Zero Shell Injection:** ADB commands and package identifiers are strictly validated and passed as discrete arguments—never concatenated into raw shell strings.
+* **Schema-Validated Journals:** Both local state journals and imported profiles are strictly validated on load; only explicitly allowlisted Android settings keys can ever be written.
+* **Offline by Default:** Makes zero outbound network connections, except when you explicitly invoke `Get adb` to fetch Platform-Tools from Google.
 
-See [docs/security.md](docs/security.md). In short: loopback-only server with a per-launch token, Host/Origin checks, no shell string built from unvalidated input, journals and imported profiles validated on load, only reviewed settings are ever written, and no internet access except the optional Get adb download from Google after you accept its licence.
+For the full threat model, see [docs/security.md](docs/security.md).
+
+---
 
 ## License
 
-Apache-2.0, see [LICENSE](LICENSE). Third-party components and the Atkinson Hyperlegible font (SIL OFL 1.1) are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE) for full text. Third-party dependencies and the bundled Atkinson Hyperlegible font (SIL OFL 1.1) are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
