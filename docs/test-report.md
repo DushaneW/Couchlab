@@ -28,7 +28,7 @@ The tools ran inside a packaged-app container that redirects `%LOCALAPPDATA%` wr
 | Simulated-device tests | same | 33 passed |
 | Get adb against a local `file://` repository | same | 4 passed (install, tampered archive, zip-slip, archive without adb) |
 | HTTP / API tests | same | 21 passed |
-| Two Unix-only unit tests (`/bin/sh`) | — | not compiled on Windows |
+| Two Unix-only unit tests (`/bin/sh`) | | not compiled on Windows |
 | TV core unit tests | `tv/build.sh test` | 51 passed |
 | TV APK build | `tv/build.sh apk` (javac `-Werror` against API 23, d8 `--lib android.jar`, aapt, zipalign, apksigner) | built, `apksigner verify` passed |
 | Get adb against Google | `couchlab --data-dir <tmp> get-adb --accept-license`, and the UI's Get adb step with adb removed from PATH | platform-tools 37.0.1 (7.7 MB) downloaded from `dl.google.com`, size and SHA-1 matched the manifest, unpacked; the unpacked `adb.exe` reports 1.0.41 / 37.0.1 |

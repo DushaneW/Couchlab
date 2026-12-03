@@ -13,7 +13,7 @@ Since 0.2.0 Couchlab decides what it can do from the device's own reports (`couc
 | China-market TCL without GMS | Unknown | reported to reject third-party launchers (CleanYourTV #37) |
 | Samsung Tizen, LG webOS, Roku, Apple TV | Unsupported | see `platforms.md` |
 
-For the desktop executable, TV app and features below, **Tested** means exercised on that platform with the stated method, **Simulated** means exercised against `couchlab-fake-adb` (which emits the documented output formats of the Android tools, not a real device), and **Unverified** means expected to work from documentation but never run.
+For the desktop executable, TV app and features below, Tested means exercised on that platform with the stated method, Simulated means exercised against `couchlab-fake-adb` (which emits the documented output formats of the Android tools, not a real device), and Unverified means expected to work from documentation but never run.
 
 ## Desktop executable
 

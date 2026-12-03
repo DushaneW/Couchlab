@@ -24,7 +24,7 @@
 - Root the device, flash firmware, bypass DRM or the debugging authorisation prompt.
 - Scan the network for devices or try addresses the user did not enter. Discovery only asks adb which TVs announce wireless debugging over mDNS.
 - Store the wireless-debugging pairing code. adb itself stores its RSA key in `~/.android/adbkey`, as with any adb use.
-- Upload anything. There is no telemetry. The only internet access is **Get adb**, and only after the user has read and accepted Google's licence: two HTTPS downloads from `dl.google.com` (the SDK manifest, then the platform-tools archive). Everything else is the adb connection the user creates.
+- Upload anything. There is no telemetry. The only internet access is Get adb, and only after the user has read and accepted Google's licence: two HTTPS downloads from `dl.google.com` (the SDK manifest, then the platform-tools archive). Everything else is the adb connection the user creates.
 - Clear app caches or uninstall apps. Disabling is the strongest action, and it is always journaled and reversible.
 
 ## Local files
