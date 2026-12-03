@@ -327,7 +327,7 @@ mod tests {
     <archives>
       <archive>
         <complete><size>9</size><checksum type="sha1">1111111111111111111111111111111111111111</checksum><url>pt-mac.zip</url></complete>
-        <host-os>macosx</host-os>
+        <host-os>{other}</host-os>
       </archive>
       <archive>
         <complete>
@@ -341,7 +341,9 @@ mod tests {
   </remotePackage>
 </sdk:sdk-repository>
 "#,
-            os = host_os()
+            os = host_os(),
+            // Decoy for a different host, listed first so the parser has to skip it.
+            other = if host_os() == "macosx" { "linux" } else { "macosx" },
         )
     }
 
