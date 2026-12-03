@@ -193,7 +193,7 @@ impl BatchResult {
 fn batch_nonce() -> String {
     let mut b = [0u8; 6];
     // Without OS randomness a fixed nonce still works; it only weakens spoof resistance.
-    let _ = getrandom::getrandom(&mut b);
+    let _ = getrandom::fill(&mut b);
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 

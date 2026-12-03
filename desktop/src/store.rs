@@ -294,7 +294,7 @@ pub fn new_id(suffix: &str) -> String {
     let ts: String = iso8601(unix_now()).chars().filter(|c| c.is_ascii_alphanumeric()).collect();
     let mut rnd = [0u8; 3];
     // If the OS RNG fails, the timestamp alone still yields a usable id.
-    let _ = getrandom::getrandom(&mut rnd);
+    let _ = getrandom::fill(&mut rnd);
     let suffix: String = suffix.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(40).collect();
     format!("{ts}-{suffix}-{:02x}{:02x}{:02x}", rnd[0], rnd[1], rnd[2])
 }
