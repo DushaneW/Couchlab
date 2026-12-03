@@ -332,7 +332,9 @@ fn run(mut args: Vec<String>) -> CliResult {
         "history" => {
             for id in store.list(Kind::Run).map_err(|e| e.to_string())? {
                 match store.load::<Diagnosis>(Kind::Run, &id) {
-                    Ok(d) => println!("{}  {}  {} measurement(s)", d.id, d.device_model, d.results.len()),
+                    Ok(d) => {
+                        println!("{}  {}  {}  {} measurement(s)", d.id, d.created, d.device_model, d.results.len())
+                    }
                     Err(e) => println!("{id}  unreadable: {e}"),
                 }
             }
@@ -497,13 +499,14 @@ fn run(mut args: Vec<String>) -> CliResult {
             }
             for id in store.list(Kind::Journal).map_err(|e| e.to_string())? {
                 match store.load::<Journal>(Kind::Journal, &id) {
-                    Ok(j) => println!(
-                        "{}  {}  {} change(s){}",
-                        j.id,
-                        j.device_model,
-                        j.entries.len(),
-                        j.restored_at.map(|t| format!(", restored {t}")).unwrap_or_default()
-                    ),
+                    Ok(j) => {
+                        let state = match (j.restorable().len(), &j.restored_at) {
+                            (0, Some(t)) => format!("undone {t}"),
+                            (0, None) => "nothing to undo".into(),
+                            (n, _) => format!("{n} can be undone"),
+                        };
+                        println!("{}  {}  {}  {} change(s), {state}", j.id, j.created, j.device_model, j.entries.len())
+                    }
                     Err(e) => println!("{id}  unreadable: {e}"),
                 }
             }
