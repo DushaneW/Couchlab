@@ -118,7 +118,7 @@ fn take_flag(args: &mut Vec<String>, flag: &str) -> bool {
 }
 
 fn run(mut args: Vec<String>) -> CliResult {
-    if take_flag(&mut args, "-h") || take_flag(&mut args, "--help") {
+    if take_flag(&mut args, "-h") || take_flag(&mut args, "--help") || args.first().is_some_and(|a| a == "help") {
         print!("{USAGE}");
         return Ok(());
     }
