@@ -355,9 +355,9 @@ pub struct Profile {
 
 /// Reviewed profiles. They contain only changes whose effect is documented
 /// by Android itself and that the journal can verify and reverse (or that
-/// are one-time and harmless). Package lists for specific TV models are
-/// deliberately not shipped: they cannot be reviewed without the hardware;
-/// apps are only ever disabled when the user picks them.
+/// are one-time and harmless). There are no package lists for specific TV
+/// models: they cannot be reviewed without the hardware, so apps are only
+/// disabled when the user picks them.
 pub fn profiles() -> Vec<Profile> {
     let setting = |ns, key: &str, value: &str| Change::SetSetting {
         namespace: ns,
@@ -584,7 +584,7 @@ pub enum EntryStatus {
     Skipped,
     Restored,
     RestoreFailed,
-    /// Restore deliberately left the current state alone.
+    /// Restore left the current state alone (changed by something else since).
     RestoreSkipped,
 }
 

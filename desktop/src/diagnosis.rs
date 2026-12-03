@@ -175,7 +175,7 @@ fn obs<T: serde::de::DeserializeOwned>(inv: &serde_json::Value, key: &str) -> Op
 /// Frame interval of the ambient scene during the rendering test (Motion "Normal").
 pub const AMBIENT_FRAME_BUDGET_MS: u64 = 33;
 
-/// Rules are intentionally few and each cites the measurement it uses.
+/// Each rule cites the measurement it uses.
 pub fn findings(d: &Diagnosis) -> Vec<Finding> {
     let inv = &d.inventory;
     let mut out = Vec::new();

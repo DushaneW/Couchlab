@@ -1,7 +1,6 @@
-//! Packages Couchlab refuses to disable, enforced in code rather than left to
-//! a list the user (or an AI agent) might edit. The goal is that no change
-//! offered by Couchlab can take away input, display, networking, the shell
-//! used to undo changes, or the ability to install updates.
+//! Packages Couchlab refuses to disable. No change Couchlab offers may take
+//! away input, display, networking, the shell used to undo changes, or the
+//! ability to install updates.
 
 use crate::ident::PackageName;
 
