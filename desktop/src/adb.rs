@@ -310,6 +310,11 @@ impl DeviceEntry {
                  and connect again.",
             ),
             "authorizing" => Some("Waiting for the TV to finish authorization."),
+            "no permissions" => Some(
+                "adb is not allowed to open this USB device. On Linux, install the Android udev rules \
+                 (package android-sdk-platform-tools-common on Debian and Ubuntu), add your user to the \
+                 plugdev group, log in again and reconnect the cable.",
+            ),
             _ => Some("This connection state cannot be used for diagnostics."),
         }
     }
@@ -324,7 +329,11 @@ pub fn parse_devices(out: &str) -> Vec<DeviceEntry> {
         .filter_map(|line| {
             let mut fields = line.split_whitespace();
             let serial = Serial::parse(fields.next()?).ok()?;
-            let state = fields.next()?.to_string();
+            let mut state = fields.next()?.to_string();
+            // `no permissions (...); see [...]` spans several fields.
+            if state == "no" {
+                state = format!("no {}", fields.next()?);
+            }
             let mut model = None;
             let mut product = None;
             for f in fields {
@@ -639,15 +648,18 @@ mod tests {
                    List of devices attached\n\
                    emulator-5554          device product:sdk_google_atv_x86 model:sdk_google_atv_x86 device:generic_x86 transport_id:1\n\
                    192.168.1.20:5555      unauthorized transport_id:2\n\
+                   0123456789ABCDEF       no permissions (missing udev rules? user is in the plugdev group); see [http://developer.android.com/tools/device.html]\n\
                    bad;serial             device\n\
                    \n";
         let devs = parse_devices(out);
-        assert_eq!(devs.len(), 2);
+        assert_eq!(devs.len(), 3);
         assert_eq!(devs[0].serial.as_str(), "emulator-5554");
         assert!(devs[0].usable());
         assert_eq!(devs[0].model.as_deref(), Some("sdk google atv x86"));
         assert_eq!(devs[1].state, "unauthorized");
         assert!(devs[1].state_help().unwrap().contains("Allow USB debugging"));
+        assert_eq!(devs[2].state, "no permissions");
+        assert!(devs[2].state_help().unwrap().contains("udev"));
     }
 
     #[cfg(unix)]
