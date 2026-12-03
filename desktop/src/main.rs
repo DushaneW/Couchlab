@@ -43,8 +43,8 @@ Commands:
                                     (plan and apply also take --enable PKG)
   optimize --profile ID [--disable PKG]... [--measure PKG]... [--yes]
                                     Measure, show the plan, ask, apply, measure again, compare
-  journals                          List change journals
-  restore JOURNAL_ID                Undo the changes in a journal
+  journals [JOURNAL_ID]             List change journals, or the entries of one
+  restore JOURNAL_ID [--entry N]... Undo the changes in a journal, or only entries N
 ";
 
 struct Global {
@@ -489,6 +489,12 @@ fn run(mut args: Vec<String>) -> CliResult {
             Ok(())
         }
         "journals" => {
+            if let Some(id) = args.first() {
+                no_extra(&args[1..])?;
+                let j: Journal = store.load(Kind::Journal, id).map_err(|e| e.to_string())?;
+                print_journal(&j);
+                return Ok(());
+            }
             for id in store.list(Kind::Journal).map_err(|e| e.to_string())? {
                 match store.load::<Journal>(Kind::Journal, &id) {
                     Ok(j) => println!(
@@ -504,18 +510,22 @@ fn run(mut args: Vec<String>) -> CliResult {
             Ok(())
         }
         "restore" => {
+            let entries = take_all(&mut args, "--entry")?
+                .iter()
+                .map(|n| n.parse::<usize>().ok().filter(|n| *n >= 1).map(|n| n - 1))
+                .collect::<Option<Vec<_>>>()
+                .ok_or("--entry needs an entry number from `couchlab journals JOURNAL_ID`, starting at 1")?;
             let id = one_arg(&args, "JOURNAL_ID")?;
             let adb = device(&g, &store)?;
             let journal: Journal = store.load(Kind::Journal, &id).map_err(|e| e.to_string())?;
-            let inv = couchlab::inventory::collect(&adb).map_err(fmt)?;
-            if inv.build_fingerprint.value().is_some_and(|fp| *fp != journal.device_fingerprint) {
-                return Err("the connected TV is not the one these changes were made on".into());
-            }
             let snap = couchlab::snapshot::Snapshot::read(&adb).map_err(fmt)?;
-            if journal.device_key.as_ref().is_some_and(|k| *k != snap.device_key()) {
+            let other_build = snap.fingerprint() != journal.device_fingerprint;
+            let other_unit = journal.device_key.as_ref().is_some_and(|k| *k != snap.device_key());
+            if other_build || other_unit {
                 return Err("the connected TV is not the one these changes were made on".into());
             }
-            let j = optimizer::restore(&adb, &store, &id).map_err(fmt)?;
+            let only = (!entries.is_empty()).then_some(entries.as_slice());
+            let j = optimizer::restore_entries(&adb, &store, &id, only).map_err(fmt)?;
             print_journal(&j);
             Ok(())
         }
@@ -542,13 +552,13 @@ fn changes_from_args(args: &mut Vec<String>) -> Result<Vec<Change>, String> {
 }
 
 fn print_journal(j: &Journal) {
-    for e in &j.entries {
+    for (n, e) in j.entries.iter().enumerate() {
         let mark = match e.status {
             EntryStatus::Applied | EntryStatus::Restored if e.verified => "ok",
             EntryStatus::Skipped | EntryStatus::RestoreSkipped => "skipped",
             _ => "CHECK",
         };
-        println!("[{mark}] {} — {:?}: {}", e.change.describe(), e.status, e.message);
+        println!("{:>3}. [{mark}] {}: {:?}. {}", n + 1, e.change.describe(), e.status, e.message);
     }
 }
 
