@@ -105,10 +105,8 @@ mod tests {
         for r in RULES {
             assert!(seen.insert(r.pattern), "duplicate {}", r.pattern);
             assert!(!r.reason.is_empty());
-            let probe = if r.prefix { format!("{}x.y", r.pattern) } else { r.pattern.to_string() };
-            let probe = probe.replace("..", ".");
             if !r.prefix {
-                assert!(PackageName::parse(&probe).is_ok(), "{probe}");
+                assert!(PackageName::parse(r.pattern).is_ok(), "{}", r.pattern);
             }
         }
     }
