@@ -84,6 +84,12 @@ fn take_value(args: &mut Vec<String>, flag: &str) -> Result<Option<String>, Stri
     }
 }
 
+fn take_number<T: std::str::FromStr>(args: &mut Vec<String>, flag: &str) -> Result<Option<T>, String> {
+    take_value(args, flag)?
+        .map(|v| v.parse::<T>().map_err(|_| format!("{flag} needs a whole number, got {v:?}")))
+        .transpose()
+}
+
 fn take_all(args: &mut Vec<String>, flag: &str) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     while let Some(v) = take_value(args, flag)? {
@@ -121,8 +127,7 @@ fn run(mut args: Vec<String>) -> CliResult {
 
     match cmd.as_str() {
         "ui" => {
-            let port =
-                take_value(&mut args, "--port")?.map(|p| p.parse::<u16>()).transpose().map_err(|e| e.to_string())?;
+            let port = take_number::<u16>(&mut args, "--port")?;
             let no_browser = take_flag(&mut args, "--no-browser");
             no_extra(&args)?;
             let opts = couchlab::server::UiOptions {
@@ -253,8 +258,7 @@ fn run(mut args: Vec<String>) -> CliResult {
                 .map(|p| PackageName::parse(p))
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
-            let runs =
-                take_value(&mut args, "--runs")?.map(|r| r.parse::<usize>()).transpose().map_err(|e| e.to_string())?;
+            let runs = take_number::<usize>(&mut args, "--runs")?;
             let ambient = take_flag(&mut args, "--ambient");
             let deep = take_flag(&mut args, "--deep");
             no_extra(&args)?;
@@ -330,6 +334,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             Ok(())
         }
         "history" => {
+            no_extra(&args)?;
             for id in store.list(Kind::Run).map_err(|e| e.to_string())? {
                 match store.load::<Diagnosis>(Kind::Run, &id) {
                     Ok(d) => {
@@ -376,6 +381,7 @@ fn run(mut args: Vec<String>) -> CliResult {
         "companion" => {
             let reinstall = take_flag(&mut args, "--uninstall-first");
             let action = args.first().cloned();
+            no_extra(args.get(1..).unwrap_or_default())?;
             let adb = device(&g, &store)?;
             let snap = couchlab::snapshot::Snapshot::read(&adb).map_err(fmt)?;
             let configured = store.load_config().map_err(|e| e.to_string())?.companion_apk;
@@ -403,6 +409,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             }
         }
         "profiles" => {
+            no_extra(&args)?;
             for p in optimizer::profiles() {
                 let mut tag = if p.experimental { " (experimental)" } else { "" }.to_string();
                 if p.accepts_packages {
