@@ -210,7 +210,11 @@ fn build(
                 .into(),
         };
     }
-    let free = diskstats.flatten().and_then(parse_data_free);
+    // diskstats needs Android 8; df -k /data from the snapshot works everywhere.
+    let free = diskstats.flatten().and_then(parse_data_free).or_else(|| {
+        let df = snap.result(4).and_then(|r| r.ok()).and_then(crate::inventory::parse_df)?;
+        Some((df.available_kb, df.total_kb))
+    });
     let pss = meminfo.flatten().map(parse_meminfo_by_process).unwrap_or_default();
     let boot_pkgs: BTreeSet<String> = boot
         .flatten()
@@ -388,6 +392,20 @@ mod tests {
         assert!(!scan.memory.available);
         assert!(scan.apps.iter().all(|a| a.apk_bytes.is_none() && a.pss_kb.is_none()));
         assert!(findings(&scan).is_empty());
+    }
+
+    #[test]
+    fn free_space_falls_back_to_df() {
+        let ok = |s: &str| BatchResult { code: Some(0), output: s.to_string() };
+        let mut r: Vec<BatchResult> = (0..crate::snapshot::COMMANDS.len()).map(|_| ok("")).collect();
+        r[0] = ok("[ro.build.version.sdk]: [25]
+");
+        r[4] = ok("Filesystem 1K-blocks Used Available Use% Mounted on
+/dev/block/dm-0 8000 6000 2000 75% /data
+");
+        let s = Snapshot::from_results("s".into(), r).unwrap();
+        let scan = build(&s, &capabilities::assess(&s), None, Some(Some("")), None);
+        assert_eq!((scan.data_free_kb, scan.data_total_kb), (Some(2000), Some(8000)));
     }
 
     #[test]
