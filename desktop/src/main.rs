@@ -41,7 +41,7 @@ Commands:
   apply (--profile ID | --disable PKG...) --yes
                                     Apply changes; a restorable journal is saved first
                                     (plan and apply also take --enable PKG)
-  optimize --profile ID [--disable PKG]... [--measure PKG]... [--yes]
+  optimize --profile ID [--disable PKG]... [--measure PKG]... [--runs N] [--yes]
                                     Measure, show the plan, ask, apply, measure again, compare
   journals [JOURNAL_ID]             List change journals, or the entries of one
   restore JOURNAL_ID [--entry N]... Undo the changes in a journal, or only entries N
@@ -88,6 +88,15 @@ fn take_number<T: std::str::FromStr>(args: &mut Vec<String>, flag: &str) -> Resu
     take_value(args, flag)?
         .map(|v| v.parse::<T>().map_err(|_| format!("{flag} needs a whole number, got {v:?}")))
         .transpose()
+}
+
+/// `--runs N` for cold-launch timing: 5 by default, 3 to 50.
+fn launch_runs(args: &mut Vec<String>) -> Result<usize, String> {
+    match take_number::<usize>(args, "--runs")? {
+        None => Ok(5),
+        Some(n @ 3..=50) => Ok(n),
+        Some(n) => Err(format!("--runs must be between 3 and 50, got {n}")),
+    }
 }
 
 fn take_all(args: &mut Vec<String>, flag: &str) -> Result<Vec<String>, String> {
@@ -258,14 +267,14 @@ fn run(mut args: Vec<String>) -> CliResult {
                 .map(|p| PackageName::parse(p))
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
-            let runs = take_number::<usize>(&mut args, "--runs")?;
+            let runs = launch_runs(&mut args)?;
             let ambient = take_flag(&mut args, "--ambient");
             let deep = take_flag(&mut args, "--deep");
             no_extra(&args)?;
             let adb = device(&g, &store)?;
             let req = DiagnosisRequest {
                 launch_packages: launch,
-                launch_opts: BenchOptions { runs: runs.unwrap_or(5).clamp(3, 50), ..BenchOptions::default() },
+                launch_opts: BenchOptions { runs, ..BenchOptions::default() },
                 shell_runs: 10,
                 ambient_seconds: ambient.then_some(10),
                 quick_scan: deep,
@@ -455,13 +464,14 @@ fn run(mut args: Vec<String>) -> CliResult {
                 .map(|p| PackageName::parse(p))
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
+            let runs = launch_runs(&mut args)?;
             let changes = changes_from_args(&mut args)?;
             no_extra(&args)?;
             let adb = device(&g, &store)?;
             let companion = couchlab::snapshot::Snapshot::read(&adb).map_err(fmt)?.companion.is_some();
             let req = DiagnosisRequest {
                 launch_packages: measure,
-                launch_opts: BenchOptions { runs: 5, ..BenchOptions::default() },
+                launch_opts: BenchOptions { runs, ..BenchOptions::default() },
                 shell_runs: 10,
                 navigation: companion,
                 ..Default::default()
