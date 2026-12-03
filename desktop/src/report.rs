@@ -243,8 +243,13 @@ pub fn compare_markdown(before: &Diagnosis, after: &Diagnosis) -> String {
 /// The diagnosis as JSON; redacted the same way as the Markdown report
 /// unless identifiers were requested.
 pub fn json(d: &Diagnosis, opts: ReportOptions) -> String {
-    let text = serde_json::to_string_pretty(d).unwrap_or_default();
-    if opts.include_identifiers { text } else { redact(&text, d) }
+    if opts.include_identifiers {
+        return serde_json::to_string_pretty(d).unwrap_or_default();
+    }
+    // The device key is a hash of the hardware serial: stable across exports, so it identifies the TV.
+    let mut shared = d.clone();
+    shared.device_key = None;
+    redact(&serde_json::to_string_pretty(&shared).unwrap_or_default(), d)
 }
 
 fn escape_html(s: &str) -> String {

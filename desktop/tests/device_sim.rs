@@ -198,6 +198,9 @@ fn diagnosis_produces_findings_and_report() {
     assert!(md.contains("## Limitations"));
     let full = report::markdown(&d, ReportOptions { include_identifiers: true });
     assert!(full.contains("org.example.mediaplayer") && full.contains("SIMTV0001"));
+    let key = d.device_key.clone().unwrap();
+    assert!(!report::json(&d, ReportOptions::default()).contains(&key), "device key leaked");
+    assert!(report::json(&d, ReportOptions { include_identifiers: true }).contains(&key));
 
     env.store.save(Kind::Run, &d.id, &d).unwrap();
     let back: diagnosis::Diagnosis = env.store.load(Kind::Run, &d.id).unwrap();
