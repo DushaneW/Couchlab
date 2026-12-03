@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-Couchlab — diagnose, measure and safely tune Android TV / Google TV devices.
+Couchlab: diagnose, measure and safely tune Android TV / Google TV devices.
 
 USAGE: couchlab [--adb PATH] [--data-dir DIR] [-s SERIAL] <command> [args]
 
@@ -194,7 +194,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             let services = base_adb(&g, &store)?.mdns_services().map_err(fmt)?;
             if services.is_empty() {
                 println!(
-                    "No TV announces wireless debugging. Open Developer options → Wireless debugging on the TV (Android 11+)."
+                    "No TV announces wireless debugging. Open Developer options > Wireless debugging on the TV (Android 11+)."
                 );
             }
             for s in services {
@@ -255,7 +255,7 @@ fn run(mut args: Vec<String>) -> CliResult {
                 for (k, val, note) in diagnosis::observed_fields(&v) {
                     match val {
                         Some(val) => println!("{:<22} {val}", k),
-                        None => println!("{:<22} unavailable — {note}", k),
+                        None => println!("{:<22} unavailable: {note}", k),
                     }
                 }
             }
@@ -280,10 +280,10 @@ fn run(mut args: Vec<String>) -> CliResult {
                 quick_scan: deep,
                 navigation: deep,
             };
-            let d = diagnosis::run(&adb, &req, &mut |s| eprintln!("… {s}")).map_err(fmt)?;
+            let d = diagnosis::run(&adb, &req, &mut |s| eprintln!("... {s}")).map_err(fmt)?;
             store.save(Kind::Run, &d.id, &d).map_err(|e| e.to_string())?;
             for f in diagnosis::findings(&d) {
-                println!("[{:?}] {} — {}", f.severity, f.title, f.evidence);
+                println!("[{:?}] {}: {}", f.severity, f.title, f.evidence);
             }
             for e in &d.errors {
                 println!("[not measured] {e}");
@@ -306,7 +306,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             couchlab::report::scan_markdown(&mut md, &scan);
             print!("{md}");
             for f in couchlab::scan::findings(&scan) {
-                println!("[{:?}] {} — {}", f.severity, f.title, f.evidence);
+                println!("[{:?}] {}: {}", f.severity, f.title, f.evidence);
             }
             println!("Saved scan {}.", scan.id);
             Ok(())
@@ -361,7 +361,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             let r = couchlab::capabilities::assess(&snap);
             let p = &r.platform;
             println!(
-                "{} — Android {} (API {}){}",
+                "{}, Android {} (API {}){}",
                 p.platform.label(),
                 p.android_release.as_deref().unwrap_or("?"),
                 p.sdk.map_or("?".into(), |v| v.to_string()),
@@ -476,7 +476,7 @@ fn run(mut args: Vec<String>) -> CliResult {
                 navigation: companion,
                 ..Default::default()
             };
-            let before = diagnosis::run(&adb, &req, &mut |s| eprintln!("… before: {s}")).map_err(fmt)?;
+            let before = diagnosis::run(&adb, &req, &mut |s| eprintln!("... before: {s}")).map_err(fmt)?;
             store.save(Kind::Run, &before.id, &before).map_err(|e| e.to_string())?;
             let items = optimizer::plan(&adb, changes).map_err(fmt)?;
             for i in &items {
@@ -501,7 +501,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             let outcome = optimizer::apply(&adb, &store, &items).map_err(fmt)?;
             print_journal(&outcome.journal);
             std::thread::sleep(std::time::Duration::from_secs(3));
-            let after = diagnosis::run(&adb, &req, &mut |s| eprintln!("… after: {s}")).map_err(fmt)?;
+            let after = diagnosis::run(&adb, &req, &mut |s| eprintln!("... after: {s}")).map_err(fmt)?;
             store.save(Kind::Run, &after.id, &after).map_err(|e| e.to_string())?;
             print!("{}", report::compare_markdown(&before, &after));
             println!("Undo with `couchlab restore {}`.", outcome.journal.id);
