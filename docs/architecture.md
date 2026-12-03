@@ -68,7 +68,7 @@ Two runs are reported as different only if their interquartile ranges do not ove
 | Benchmarking | `bench.rs`, `stats.rs` | renders frames measured by `bench::ambient_render` |
 | Compatibility profiles | `optimizer::profiles`, `protect.rs` | |
 | Change planning / restore | `optimizer.rs` | `Prefs.setHomeOffered` (HOME alias) |
-| Ambient content | wallpaper push (`server.rs`) | `core/Scenes`, `SceneSource`, `Wallpapers` |
+| Ambient content | wallpaper upload (`companion.rs`) | `core/Scenes`, `SceneSource`, `Wallpapers` |
 | TV home | | `core/HomeModel`, `core/HomeRenderer`, `HomeView`, `HomeActivity` |
 | Reporting | `report.rs` | |
 | Preferences | `store.rs` (config, runs, journals) | `Prefs` + `core/Codec` |
@@ -78,10 +78,15 @@ Two runs are reported as different only if their interquartile ranges do not ove
 Desktop data directory: `%LOCALAPPDATA%\Couchlab` (Windows), `$XDG_DATA_HOME/couchlab` or `~/.local/share/couchlab`; override with `--data-dir` or `COUCHLAB_DATA_DIR`.
 
 ```
-config.json            adb path
+config.json            adb path, accepted licences, history setting
+devices.json           TVs seen: names, models, serials, last seen
+instance.json          port and session token of the running UI (removed on quit)
 runs/<id>.json         diagnoses (inventory + results)
+scans/<id>.json        quick scans
 journals/<id>.json     change journals
+profiles/<id>.json     imported profiles
 reports/<id>.md        exported reports
+platform-tools/        adb downloaded by Get adb
 ```
 
 Writes are atomic (temp file + rename). Journal JSON is re-validated on load through the same typed identifiers used everywhere else, so a modified journal cannot inject shell input.
@@ -92,4 +97,4 @@ Writes are atomic (temp file + rename). Journal JSON is re-validated on load thr
 - Ambient: frame interval 66 ms (Gentle) or 33 ms (Normal); Still draws once a minute. Low-power mode renders at half resolution and caps at ~15 fps. Per-frame work is bounded (tested): at most ~100 draw operations.
 - User images are decoded off the main thread with power-of-two subsampling to screen size; at most two bitmaps are held (current and fading out). Files over 100 MP are refused before decoding.
 
-None of this has been measured on a TV yet; the desktop's ambient benchmark exists to do exactly that.
+Only the ambient frame rate has been measured, on the Android TV 11 emulator (see `test-report.md`); `couchlab diagnose --ambient` measures it on a real TV.
