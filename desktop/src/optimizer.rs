@@ -677,22 +677,18 @@ pub struct ApplyOutcome {
 
 /// Apply the selected, unblocked plan items. The journal is saved before
 /// every device write.
-pub fn apply(
-    adb: &Adb,
-    store: &Store,
-    items: &[PlanItem],
-    device_model: &str,
-    device_fingerprint: &str,
-) -> Result<ApplyOutcome, AdbError> {
+pub fn apply(adb: &Adb, store: &Store, items: &[PlanItem]) -> Result<ApplyOutcome, AdbError> {
+    // Re-plan against the device as it is now; the UI's plan may be stale.
+    let snap = Snapshot::read(adb)?;
     let id = new_id("changes");
     let mut journal = Journal {
         id: id.clone(),
         created: iso8601(unix_now()),
-        device_model: device_model.to_string(),
-        device_fingerprint: device_fingerprint.to_string(),
+        device_model: snap.model(),
+        device_fingerprint: snap.fingerprint(),
         entries: Vec::new(),
         restored_at: None,
-        device_key: None,
+        device_key: Some(snap.device_key()),
     };
     let save = |j: &Journal| {
         store.save(Kind::Journal, &id, j).map_err(|e| AdbError::Unexpected {
@@ -700,9 +696,6 @@ pub fn apply(
             output: e.to_string(),
         })
     };
-    // Re-plan against the device as it is now; the UI's plan may be stale.
-    let snap = Snapshot::read(adb)?;
-    journal.device_key = Some(snap.device_key());
     let path = save(&journal)?;
     let fresh = plan_with(adb, &snap, items.iter().map(|i| i.change.clone()).collect())?;
     for item in fresh {

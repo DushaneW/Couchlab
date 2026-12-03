@@ -434,15 +434,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             if !yes {
                 return Err("refusing to apply without --yes".into());
             }
-            let inv = couchlab::inventory::collect(&adb).map_err(fmt)?;
-            let outcome = optimizer::apply(
-                &adb,
-                &store,
-                &items,
-                inv.model.value().map_or("", |s| s.as_str()),
-                inv.build_fingerprint.value().map_or("", |s| s.as_str()),
-            )
-            .map_err(fmt)?;
+            let outcome = optimizer::apply(&adb, &store, &items).map_err(fmt)?;
             print_journal(&outcome.journal);
             println!("Journal {} saved. Undo with `couchlab restore {}`.", outcome.journal.id, outcome.journal.id);
             Ok(())
@@ -487,8 +479,7 @@ fn run(mut args: Vec<String>) -> CliResult {
                     return Ok(());
                 }
             }
-            let outcome = optimizer::apply(&adb, &store, &items, &before.device_model, &before.device_fingerprint)
-                .map_err(fmt)?;
+            let outcome = optimizer::apply(&adb, &store, &items).map_err(fmt)?;
             print_journal(&outcome.journal);
             std::thread::sleep(std::time::Duration::from_secs(3));
             let after = diagnosis::run(&adb, &req, &mut |s| eprintln!("… after: {s}")).map_err(fmt)?;

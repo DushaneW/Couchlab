@@ -898,7 +898,7 @@ fn run_optimize(
     }
 
     set_step("Applying and checking each change");
-    let outcome = optimizer::apply(adb, &store, &items, &before.device_model, &before.device_fingerprint)?;
+    let outcome = optimizer::apply(adb, &store, &items)?;
     // Give the TV a moment to settle after closing apps or switching settings.
     crate::bench::sleep_unless(std::time::Duration::from_secs(3), &cancelled).map_err(|_| {
         AdbError::Device(format!(
@@ -1433,13 +1433,10 @@ fn apply(app: &App, req: &mut Request) -> Reply {
     app.ensure_idle()?;
     let _guard = lock(&app.device);
     let adb = app.device()?;
-    let inv = crate::inventory::collect(&adb)?;
-    let model = inv.model.value().cloned().unwrap_or_default();
-    let fp = inv.build_fingerprint.value().cloned().unwrap_or_default();
     // Re-plan against a fresh read of the live device, never the cache, before touching anything.
     app.invalidate();
     let items = optimizer::plan(&adb, r.changes)?;
-    let outcome = optimizer::apply(&adb, &app.store(), &items, &model, &fp);
+    let outcome = optimizer::apply(&adb, &app.store(), &items);
     app.invalidate();
     json_reply(json!({ "journal": outcome?.journal }))
 }
