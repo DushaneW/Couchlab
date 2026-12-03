@@ -593,7 +593,9 @@ async function showDiagnosis(id, target) {
 
 function bytes(b) {
   if (b == null) return "—";
-  return b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${Math.round(b / 1e6)} MB`;
+  if (b >= 1e9) return `${(b / 1e9).toFixed(2)} GB`;
+  if (b >= 999.5e3) return `${Math.round(b / 1e6)} MB`;
+  return b > 0 ? `${Math.max(1, Math.round(b / 1e3))} KB` : "0";
 }
 
 function renderFindings(findings) {

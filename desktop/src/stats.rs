@@ -63,8 +63,8 @@ pub struct Comparison {
 
 /// Heuristic comparison: a difference is reported only when the
 /// interquartile ranges do not overlap AND the median moved by more than
-/// `min_rel_change` (e.g. 0.05). This is deliberately conservative and is not
-/// a significance test; the method string says so.
+/// `min_rel_change` (e.g. 0.05). Not a significance test; the method string
+/// says so.
 pub fn compare(before: &[f64], after: &[f64], min_rel_change: f64) -> Option<Comparison> {
     let b = summarize(before)?;
     let a = summarize(after)?;

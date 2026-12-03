@@ -1,4 +1,4 @@
-# Test report — Couchlab 0.3.0 (unreleased)
+# Test report: Couchlab 0.3.0 (unreleased)
 
 Run on 2026-10-24 on Windows 11. This report records what was run and the result; it makes no claim about devices that were not used. The 0.2.0 report (Ubuntu, Wine) is in the git history.
 
@@ -16,7 +16,7 @@ Run on 2026-10-24 on Windows 11. This report records what was run and the result
 | Physical TVs | none |
 | Android emulator | 37.2.12, Android TV 11 (API 30) x86 image; see below |
 
-The tools ran inside the Claude desktop app's package container, which redirects `%LOCALAPPDATA%` writes to its own folder. The installer test below therefore exercised the installer itself but not a normal user account.
+The tools ran inside a packaged-app container that redirects `%LOCALAPPDATA%` writes to its own folder. The installer test below therefore exercised the installer itself but not a normal user account.
 
 ## Results
 
@@ -28,7 +28,7 @@ The tools ran inside the Claude desktop app's package container, which redirects
 | Simulated-device tests | same | 33 passed |
 | Get adb against a local `file://` repository | same | 4 passed (install, tampered archive, zip-slip, archive without adb) |
 | HTTP / API tests | same | 21 passed |
-| Two Unix-only unit tests (`/bin/sh`) | — | not compiled on Windows |
+| Two Unix-only unit tests (`/bin/sh`) | | not compiled on Windows |
 | TV core unit tests | `tv/build.sh test` | 51 passed |
 | TV APK build | `tv/build.sh apk` (javac `-Werror` against API 23, d8 `--lib android.jar`, aapt, zipalign, apksigner) | built, `apksigner verify` passed |
 | Get adb against Google | `couchlab --data-dir <tmp> get-adb --accept-license`, and the UI's Get adb step with adb removed from PATH | platform-tools 37.0.1 (7.7 MB) downloaded from `dl.google.com`, size and SHA-1 matched the manifest, unpacked; the unpacked `adb.exe` reports 1.0.41 / 37.0.1 |

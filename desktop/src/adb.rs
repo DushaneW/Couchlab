@@ -151,10 +151,10 @@ fn spawn_reader<R: Read + Send + 'static>(pipe: Option<R>) -> Reader {
                     Ok(0) => break,
                     Ok(n) => {
                         let Ok(mut b) = shared.lock() else { break };
-                        if b.len() + n > MAX_OUTPUT {
-                            break;
-                        }
-                        b.extend_from_slice(&chunk[..n]);
+                        // Keep reading past the cap: a full pipe would block the
+                        // process until it hit the timeout.
+                        let room = MAX_OUTPUT.saturating_sub(b.len());
+                        b.extend_from_slice(&chunk[..n.min(room)]);
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                     // A read error ends collection; the exit code still reports failure.
@@ -193,7 +193,7 @@ impl BatchResult {
 fn batch_nonce() -> String {
     let mut b = [0u8; 6];
     // Without OS randomness a fixed nonce still works; it only weakens spoof resistance.
-    let _ = getrandom::getrandom(&mut b);
+    let _ = getrandom::fill(&mut b);
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
@@ -310,6 +310,11 @@ impl DeviceEntry {
                  and connect again.",
             ),
             "authorizing" => Some("Waiting for the TV to finish authorization."),
+            "no permissions" => Some(
+                "adb is not allowed to open this USB device. On Linux, install the Android udev rules \
+                 (package android-sdk-platform-tools-common on Debian and Ubuntu), add your user to the \
+                 plugdev group, log in again and reconnect the cable.",
+            ),
             _ => Some("This connection state cannot be used for diagnostics."),
         }
     }
@@ -324,7 +329,11 @@ pub fn parse_devices(out: &str) -> Vec<DeviceEntry> {
         .filter_map(|line| {
             let mut fields = line.split_whitespace();
             let serial = Serial::parse(fields.next()?).ok()?;
-            let state = fields.next()?.to_string();
+            let mut state = fields.next()?.to_string();
+            // `no permissions (...); see [...]` spans several fields.
+            if state == "no" {
+                state = format!("no {}", fields.next()?);
+            }
             let mut model = None;
             let mut product = None;
             for f in fields {
@@ -363,7 +372,12 @@ pub fn parse_mdns_services(out: &str) -> Vec<MdnsService> {
     out.lines()
         .filter(|l| !l.starts_with("List of") && !l.starts_with('*'))
         .filter_map(|line| {
-            let f: Vec<&str> = line.split_whitespace().collect();
+            // adb separates the fields with tabs; instance names may contain spaces.
+            let f: Vec<&str> = if line.contains('\t') {
+                line.split('\t').map(str::trim).filter(|f| !f.is_empty()).collect()
+            } else {
+                line.split_whitespace().collect()
+            };
             let [name, kind, addr] = f.as_slice() else { return None };
             let kind = match kind.trim_end_matches('.') {
                 "_adb-tls-pairing._tcp" => MdnsKind::Pairing,
@@ -634,15 +648,18 @@ mod tests {
                    List of devices attached\n\
                    emulator-5554          device product:sdk_google_atv_x86 model:sdk_google_atv_x86 device:generic_x86 transport_id:1\n\
                    192.168.1.20:5555      unauthorized transport_id:2\n\
+                   0123456789ABCDEF       no permissions (missing udev rules? user is in the plugdev group); see [http://developer.android.com/tools/device.html]\n\
                    bad;serial             device\n\
                    \n";
         let devs = parse_devices(out);
-        assert_eq!(devs.len(), 2);
+        assert_eq!(devs.len(), 3);
         assert_eq!(devs[0].serial.as_str(), "emulator-5554");
         assert!(devs[0].usable());
         assert_eq!(devs[0].model.as_deref(), Some("sdk google atv x86"));
         assert_eq!(devs[1].state, "unauthorized");
         assert!(devs[1].state_help().unwrap().contains("Allow USB debugging"));
+        assert_eq!(devs[2].state, "no permissions");
+        assert!(devs[2].state_help().unwrap().contains("udev"));
     }
 
     #[cfg(unix)]
@@ -657,6 +674,15 @@ mod tests {
         assert!(start.elapsed() < Duration::from_secs(6));
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn output_over_the_cap_is_truncated_not_stalled() {
+        let script = format!("head -c {} /dev/zero", MAX_OUTPUT + 1024 * 1024);
+        let out = run(Path::new("/bin/sh"), &["-c".into(), script], DEFAULT_TIMEOUT).unwrap();
+        assert!(out.success());
+        assert_eq!(out.stdout.len(), MAX_OUTPUT);
+    }
+
     #[test]
     fn parses_mdns_services() {
         // Header as printed by platform-tools 37; service lines as documented for adb mdns.
@@ -664,7 +690,7 @@ mod tests {
                    List of discovered mdns services\n\
                    adb-SIM123-AbCd\t_adb-tls-pairing._tcp\t192.168.1.30:37123\n\
                    adb-SIM123-AbCd\t_adb-tls-connect._tcp.\t192.168.1.30:41000\n\
-                   old-tv\t_adb._tcp\t192.168.1.31:5555\n\
+                   Living Room TV\t_adb._tcp\t192.168.1.31:5555\n\
                    printer\t_ipp._tcp\t192.168.1.40:631\n\
                    evil\t_adb-tls-connect._tcp\t1.2.3.4:5555;rm\n\
                    \n";
@@ -674,6 +700,7 @@ mod tests {
         assert_eq!(s[1].kind, MdnsKind::Connect);
         assert_eq!(s[1].address.to_string(), "192.168.1.30:41000");
         assert_eq!(s[2].kind, MdnsKind::Legacy);
+        assert_eq!(s[2].name, "Living Room TV");
         assert_eq!(serde_json::to_value(&s[0]).unwrap()["address"], "192.168.1.30:37123");
     }
 

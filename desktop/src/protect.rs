@@ -1,7 +1,6 @@
-//! Packages Couchlab refuses to disable, enforced in code rather than left to
-//! a list the user (or an AI agent) might edit. The goal is that no change
-//! offered by Couchlab can take away input, display, networking, the shell
-//! used to undo changes, or the ability to install updates.
+//! Packages Couchlab refuses to disable. No change Couchlab offers may take
+//! away input, display, networking, the shell used to undo changes, or the
+//! ability to install updates.
 
 use crate::ident::PackageName;
 
@@ -106,10 +105,8 @@ mod tests {
         for r in RULES {
             assert!(seen.insert(r.pattern), "duplicate {}", r.pattern);
             assert!(!r.reason.is_empty());
-            let probe = if r.prefix { format!("{}x.y", r.pattern) } else { r.pattern.to_string() };
-            let probe = probe.replace("..", ".");
             if !r.prefix {
-                assert!(PackageName::parse(&probe).is_ok(), "{probe}");
+                assert!(PackageName::parse(r.pattern).is_ok(), "{}", r.pattern);
             }
         }
     }

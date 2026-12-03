@@ -262,7 +262,11 @@ pub fn app_launch_with(
             go_home(adb);
             return Err(e);
         }
-        let out = adb.shell(&format!("am start -W -n {component}"))?;
+        // A timed-out `am start -W` can still bring the app up; do not leave it in front.
+        let out = adb.shell(&format!("am start -W -n {component}")).inspect_err(|_| {
+            let _ = adb.force_stop(pkg);
+            go_home(adb);
+        })?;
         match parse_am_start(&out) {
             Ok(s) if i > 0 => samples.push(s),
             Ok(_) => {}

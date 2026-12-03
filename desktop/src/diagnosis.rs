@@ -175,7 +175,7 @@ fn obs<T: serde::de::DeserializeOwned>(inv: &serde_json::Value, key: &str) -> Op
 /// Frame interval of the ambient scene during the rendering test (Motion "Normal").
 pub const AMBIENT_FRAME_BUDGET_MS: u64 = 33;
 
-/// Rules are intentionally few and each cites the measurement it uses.
+/// Each rule cites the measurement it uses.
 pub fn findings(d: &Diagnosis) -> Vec<Finding> {
     let inv = &d.inventory;
     let mut out = Vec::new();
@@ -323,8 +323,8 @@ pub fn findings(d: &Diagnosis) -> Vec<Finding> {
                 title: "Screensaver is the Google TV default".into(),
                 evidence: "secure/screensaver_components is unset.".into(),
                 confidence: Confidence::High,
-                action: "Google TV offers no menu for other screensavers; the 'Couchlab ambient screensaver' \
-                         profile sets it reversibly."
+                action: "Google TV offers no menu for other screensavers; the Ambient profile sets it \
+                         reversibly."
                     .into(),
             });
         }

@@ -38,6 +38,7 @@ New-Item -ItemType Directory $stage | Out-Null
 Copy-Item "$root\desktop\target\release\couchlab.exe", "$root\desktop\target\release\couchlab-app.exe" $stage
 Copy-Item "$root\tv\build\couchlab-tv.apk" "$stage\couchlab-tv.apk"
 Copy-Item "$root\LICENSE", "$root\THIRD_PARTY_NOTICES.md", "$root\README.md" $stage
+Copy-Item -Recurse "$root\licenses" "$stage\licenses"
 
 $dist = "$root\dist"
 New-Item -ItemType Directory -Force $dist | Out-Null

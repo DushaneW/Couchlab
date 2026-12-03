@@ -198,6 +198,9 @@ fn diagnosis_produces_findings_and_report() {
     assert!(md.contains("## Limitations"));
     let full = report::markdown(&d, ReportOptions { include_identifiers: true });
     assert!(full.contains("org.example.mediaplayer") && full.contains("SIMTV0001"));
+    let key = d.device_key.clone().unwrap();
+    assert!(!report::json(&d, ReportOptions::default()).contains(&key), "device key leaked");
+    assert!(report::json(&d, ReportOptions { include_identifiers: true }).contains(&key));
 
     env.store.save(Kind::Run, &d.id, &d).unwrap();
     let back: diagnosis::Diagnosis = env.store.load(Kind::Run, &d.id).unwrap();
@@ -305,7 +308,7 @@ fn re_enabling_an_app_is_journaled_and_reversible() {
     let items =
         optimizer::plan(&adb, vec![Change::EnablePackage { package: pkg("com.example.vendor.promo") }]).unwrap();
     assert!(items[0].blocked.is_none() && !items[0].no_op);
-    let out = optimizer::apply(&adb, &env.store, &items, "m", "fp").unwrap();
+    let out = optimizer::apply(&adb, &env.store, &items).unwrap();
     assert_eq!(out.journal.entries[0].status, EntryStatus::Applied);
     assert!(out.journal.entries[0].verified);
     assert_eq!(env.state()["packages"]["com.example.vendor.promo"]["enabled"], true);
@@ -349,7 +352,7 @@ fn partial_restore_undoes_only_the_chosen_entries() {
     let mut changes = optimizer::find_profile("fast-ui").unwrap().changes;
     changes.push(disable("com.example.vendor.promo"));
     let items = optimizer::plan(&adb, changes).unwrap();
-    let j = optimizer::apply(&adb, &env.store, &items, "Sim", "fp").unwrap().journal;
+    let j = optimizer::apply(&adb, &env.store, &items).unwrap().journal;
     assert!(j.device_key.as_deref().unwrap().starts_with("tv-"));
     assert_eq!(j.restorable(), vec![0, 1, 2, 3]);
     let promo = 3;
@@ -375,7 +378,7 @@ fn unreviewed_settings_are_refused_even_through_the_api_types() {
     };
     let items = optimizer::plan(&env.device(), vec![change]).unwrap();
     assert!(items[0].blocked.as_ref().unwrap().contains("reviewed"));
-    let j = optimizer::apply(&env.device(), &env.store, &items, "Sim", "fp").unwrap().journal;
+    let j = optimizer::apply(&env.device(), &env.store, &items).unwrap().journal;
     assert_eq!(j.entries[0].status, EntryStatus::Skipped);
     assert!(!env.shell_log().contains("settings put global adb_enabled"));
 }
@@ -476,7 +479,7 @@ fn apply_and_restore_round_trip_is_verified() {
     let mut changes = vec![disable("com.example.vendor.promo"), disable("com.google.android.gms")];
     changes.extend(optimizer::find_profile("shorter-animations").unwrap().changes);
     let items = optimizer::plan(&adb, changes).unwrap();
-    let out = optimizer::apply(&adb, &env.store, &items, "Sim", "fp").unwrap();
+    let out = optimizer::apply(&adb, &env.store, &items).unwrap();
     let j = &out.journal;
     let statuses: Vec<_> = j.entries.iter().map(|e| (e.status, e.verified)).collect();
     assert_eq!(
@@ -519,7 +522,7 @@ fn restore_does_not_overwrite_later_external_changes() {
         value: "0.5".into(),
     };
     let items = optimizer::plan(&adb, vec![change]).unwrap();
-    let j = optimizer::apply(&adb, &env.store, &items, "Sim", "fp").unwrap().journal;
+    let j = optimizer::apply(&adb, &env.store, &items).unwrap().journal;
     // The user changes it again on the TV afterwards.
     adb.shell("settings put global window_animation_scale 1.5").unwrap();
     let r = optimizer::restore(&adb, &env.store, &j.id).unwrap();
@@ -532,13 +535,24 @@ fn refused_disable_is_recorded_as_failed() {
     let env = Env::new("refuse", |s| s["refuse_disable"] = serde_json::json!(["com.example.vendor.analytics"]));
     let adb = env.device();
     let items = optimizer::plan(&adb, vec![disable("com.example.vendor.analytics")]).unwrap();
-    let j = optimizer::apply(&adb, &env.store, &items, "Sim", "fp").unwrap().journal;
+    let j = optimizer::apply(&adb, &env.store, &items).unwrap().journal;
     assert_eq!(j.entries[0].status, EntryStatus::Failed);
     assert!(j.entries[0].message.contains("protected package"), "{}", j.entries[0].message);
     // Failed entries are not "restored" — there is nothing to undo.
     let r = optimizer::restore(&adb, &env.store, &j.id).unwrap();
     assert_eq!(r.entries[0].status, EntryStatus::Failed);
     assert_eq!(env.state()["packages"]["com.example.vendor.analytics"]["enabled"], true);
+}
+
+#[test]
+fn skipped_entries_reach_the_saved_journal() {
+    let env = Env::new("skipsave", |_| {});
+    let adb = env.device();
+    let items = optimizer::plan(&adb, vec![disable("org.example.not.installed")]).unwrap();
+    let j = optimizer::apply(&adb, &env.store, &items).unwrap().journal;
+    assert_eq!(j.entries[0].status, EntryStatus::Skipped);
+    let saved: Journal = env.store.load(Kind::Journal, &j.id).unwrap();
+    assert_eq!(saved.entries.len(), 1);
 }
 
 #[test]
@@ -588,7 +602,7 @@ fn home_activity_requires_capability_and_candidate() {
     let adb = env.device();
     let items = optimizer::plan(&adb, vec![change]).unwrap();
     assert!(items[0].blocked.is_none());
-    let j = optimizer::apply(&adb, &env.store, &items, "Sim", "fp").unwrap().journal;
+    let j = optimizer::apply(&adb, &env.store, &items).unwrap().journal;
     assert_eq!((j.entries[0].status, j.entries[0].verified), (EntryStatus::Applied, true));
     assert_eq!(env.state()["home"], "app.couchlab.tv/.HomeAlias");
     optimizer::restore(&adb, &env.store, &j.id).unwrap();

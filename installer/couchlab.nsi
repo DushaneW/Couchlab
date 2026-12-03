@@ -6,7 +6,7 @@
 ;
 ; Build: makensis /DVERSION=0.3.0 /DSRC=<folder with the files> /DOUT=<setup.exe> installer\couchlab.nsi
 ; <SRC> must contain couchlab.exe, couchlab-app.exe, couchlab-tv.apk, LICENSE,
-; THIRD_PARTY_NOTICES.md and README.md.
+; THIRD_PARTY_NOTICES.md, README.md and the licenses folder.
 
 Unicode true
 SetCompressor /SOLID lzma
@@ -87,6 +87,9 @@ Section "Couchlab" SecMain
   File "${SRC}\LICENSE"
   File "${SRC}\THIRD_PARTY_NOTICES.md"
   File "${SRC}\README.md"
+  SetOutPath "$INSTDIR\licenses"
+  File "${SRC}\licenses\*.txt"
+  SetOutPath "$INSTDIR"
 
   CreateDirectory "$SMPROGRAMS\Couchlab"
   CreateShortcut "$SMPROGRAMS\Couchlab\Couchlab.lnk" "$INSTDIR\couchlab-app.exe" "" "$INSTDIR\couchlab-app.exe" 0 \
@@ -113,6 +116,8 @@ Section "Uninstall"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\THIRD_PARTY_NOTICES.md"
   Delete "$INSTDIR\README.md"
+  Delete "$INSTDIR\licenses\*.txt"
+  RMDir "$INSTDIR\licenses"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Couchlab\Couchlab.lnk"

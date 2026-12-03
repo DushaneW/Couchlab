@@ -151,9 +151,11 @@ impl Serial {
         &self.0
     }
 
-    /// Network serials (`192.168.1.20:5555`) identify a device by address.
+    /// Network connections: `192.168.1.20:5555`, or the mDNS service name adb
+    /// uses after wireless pairing (`adb-SERIAL-xyz._adb-tls-connect._tcp`).
     pub fn is_network(&self) -> bool {
-        self.0.contains(':') && !self.0.starts_with("emulator-")
+        let mdns = self.0.contains("._adb-tls-connect._tcp") || self.0.contains("._adb._tcp");
+        mdns || (self.0.contains(':') && !self.0.starts_with("emulator-"))
     }
 }
 
@@ -345,6 +347,8 @@ mod tests {
         }
         assert!(Serial::parse("192.168.1.20:5555").unwrap().is_network());
         assert!(!Serial::parse("emulator-5554").unwrap().is_network());
+        assert!(Serial::parse("adb-XYZ-abc._adb-tls-connect._tcp").unwrap().is_network());
+        assert!(!Serial::parse("R58M12ABCDE").unwrap().is_network());
     }
 
     #[test]

@@ -29,10 +29,10 @@ Signing: without `KEYSTORE`/`KEYSTORE_PASS`/`KEY_ALIAS` a debug key is generated
 
 ## Using it
 
-- **Home screen**: rows *Pinned*, *Recently opened* (apps opened from Couchlab), *All apps*, and *Couchlab* (ambient, settings, TV settings). D-pad moves, OK opens. Hold OK on an app to pin it; hold OK on a pinned app to move it (Left/Right), Down unpins, OK finishes.
-- **As the Home app**: off by default. Settings → *Offer Couchlab as home screen* enables the HOME intent filter; then press Home and choose Couchlab, or use the desktop profile *Couchlab as home screen*. Turning the option off removes Couchlab as a home candidate.
-- **Screensaver**: Android TV: Settings → Device preferences → Screen saver → *Couchlab ambient*. Google TV: use the desktop profile *Couchlab ambient screensaver*.
-- **Your images**: send images from the desktop app (TV app → Send a wallpaper), then choose Scene → *Your images*.
+- Home screen: rows *Pinned*, *Recently opened* (apps opened from Couchlab), *All apps*, and *Couchlab* (ambient, settings, TV settings). D-pad moves, OK opens. Hold OK on an app to pin it; hold OK on a pinned app to move it (Left/Right), Down unpins, OK finishes.
+- As the Home app: off by default. Settings → *Offer Couchlab as home screen* enables the HOME intent filter; then press Home and choose Couchlab, or use the desktop profile *Clean Home* (experimental; on the Android TV 11 emulator Home still opened the system launcher). Turning the option off removes Couchlab as a home candidate.
+- Screensaver: Android TV: Settings → Device preferences → Screen saver → *Couchlab ambient*. Google TV: use the desktop profile *Ambient*.
+- Your images: send images from the desktop app (TV app → Send a wallpaper), then choose Scene → *Your images*.
 
 ## Code layout
 
@@ -53,4 +53,4 @@ src/test/java/                        JUnit 4 tests
 
 ## Not verified
 
-This app has not been run on an emulator or a TV. See `../docs/compatibility.md`.
+The app has run on the Android TV 11 emulator but not on a physical TV. See `../docs/compatibility.md`.

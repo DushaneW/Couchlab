@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-Couchlab — diagnose, measure and safely tune Android TV / Google TV devices.
+Couchlab: diagnose, measure and safely tune Android TV / Google TV devices.
 
 USAGE: couchlab [--adb PATH] [--data-dir DIR] [-s SERIAL] <command> [args]
 
@@ -41,10 +41,10 @@ Commands:
   apply (--profile ID | --disable PKG...) --yes
                                     Apply changes; a restorable journal is saved first
                                     (plan and apply also take --enable PKG)
-  optimize --profile ID [--disable PKG]... [--measure PKG]... [--yes]
+  optimize --profile ID [--disable PKG]... [--measure PKG]... [--runs N] [--yes]
                                     Measure, show the plan, ask, apply, measure again, compare
-  journals                          List change journals
-  restore JOURNAL_ID                Undo the changes in a journal
+  journals [JOURNAL_ID]             List change journals, or the entries of one
+  restore JOURNAL_ID [--entry N]... Undo the changes in a journal, or only entries N
 ";
 
 struct Global {
@@ -84,6 +84,21 @@ fn take_value(args: &mut Vec<String>, flag: &str) -> Result<Option<String>, Stri
     }
 }
 
+fn take_number<T: std::str::FromStr>(args: &mut Vec<String>, flag: &str) -> Result<Option<T>, String> {
+    take_value(args, flag)?
+        .map(|v| v.parse::<T>().map_err(|_| format!("{flag} needs a whole number, got {v:?}")))
+        .transpose()
+}
+
+/// `--runs N` for cold-launch timing: 5 by default, 3 to 50.
+fn launch_runs(args: &mut Vec<String>) -> Result<usize, String> {
+    match take_number::<usize>(args, "--runs")? {
+        None => Ok(5),
+        Some(n @ 3..=50) => Ok(n),
+        Some(n) => Err(format!("--runs must be between 3 and 50, got {n}")),
+    }
+}
+
 fn take_all(args: &mut Vec<String>, flag: &str) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     while let Some(v) = take_value(args, flag)? {
@@ -103,7 +118,7 @@ fn take_flag(args: &mut Vec<String>, flag: &str) -> bool {
 }
 
 fn run(mut args: Vec<String>) -> CliResult {
-    if take_flag(&mut args, "-h") || take_flag(&mut args, "--help") {
+    if take_flag(&mut args, "-h") || take_flag(&mut args, "--help") || args.first().is_some_and(|a| a == "help") {
         print!("{USAGE}");
         return Ok(());
     }
@@ -121,8 +136,7 @@ fn run(mut args: Vec<String>) -> CliResult {
 
     match cmd.as_str() {
         "ui" => {
-            let port =
-                take_value(&mut args, "--port")?.map(|p| p.parse::<u16>()).transpose().map_err(|e| e.to_string())?;
+            let port = take_number::<u16>(&mut args, "--port")?;
             let no_browser = take_flag(&mut args, "--no-browser");
             no_extra(&args)?;
             let opts = couchlab::server::UiOptions {
@@ -180,7 +194,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             let services = base_adb(&g, &store)?.mdns_services().map_err(fmt)?;
             if services.is_empty() {
                 println!(
-                    "No TV announces wireless debugging. Open Developer options → Wireless debugging on the TV (Android 11+)."
+                    "No TV announces wireless debugging. Open Developer options > Wireless debugging on the TV (Android 11+)."
                 );
             }
             for s in services {
@@ -241,7 +255,7 @@ fn run(mut args: Vec<String>) -> CliResult {
                 for (k, val, note) in diagnosis::observed_fields(&v) {
                     match val {
                         Some(val) => println!("{:<22} {val}", k),
-                        None => println!("{:<22} unavailable — {note}", k),
+                        None => println!("{:<22} unavailable: {note}", k),
                     }
                 }
             }
@@ -253,24 +267,23 @@ fn run(mut args: Vec<String>) -> CliResult {
                 .map(|p| PackageName::parse(p))
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
-            let runs =
-                take_value(&mut args, "--runs")?.map(|r| r.parse::<usize>()).transpose().map_err(|e| e.to_string())?;
+            let runs = launch_runs(&mut args)?;
             let ambient = take_flag(&mut args, "--ambient");
             let deep = take_flag(&mut args, "--deep");
             no_extra(&args)?;
             let adb = device(&g, &store)?;
             let req = DiagnosisRequest {
                 launch_packages: launch,
-                launch_opts: BenchOptions { runs: runs.unwrap_or(5).clamp(3, 50), ..BenchOptions::default() },
+                launch_opts: BenchOptions { runs, ..BenchOptions::default() },
                 shell_runs: 10,
                 ambient_seconds: ambient.then_some(10),
                 quick_scan: deep,
                 navigation: deep,
             };
-            let d = diagnosis::run(&adb, &req, &mut |s| eprintln!("… {s}")).map_err(fmt)?;
+            let d = diagnosis::run(&adb, &req, &mut |s| eprintln!("... {s}")).map_err(fmt)?;
             store.save(Kind::Run, &d.id, &d).map_err(|e| e.to_string())?;
             for f in diagnosis::findings(&d) {
-                println!("[{:?}] {} — {}", f.severity, f.title, f.evidence);
+                println!("[{:?}] {}: {}", f.severity, f.title, f.evidence);
             }
             for e in &d.errors {
                 println!("[not measured] {e}");
@@ -293,7 +306,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             couchlab::report::scan_markdown(&mut md, &scan);
             print!("{md}");
             for f in couchlab::scan::findings(&scan) {
-                println!("[{:?}] {} — {}", f.severity, f.title, f.evidence);
+                println!("[{:?}] {}: {}", f.severity, f.title, f.evidence);
             }
             println!("Saved scan {}.", scan.id);
             Ok(())
@@ -330,9 +343,12 @@ fn run(mut args: Vec<String>) -> CliResult {
             Ok(())
         }
         "history" => {
+            no_extra(&args)?;
             for id in store.list(Kind::Run).map_err(|e| e.to_string())? {
                 match store.load::<Diagnosis>(Kind::Run, &id) {
-                    Ok(d) => println!("{}  {}  {} measurement(s)", d.id, d.device_model, d.results.len()),
+                    Ok(d) => {
+                        println!("{}  {}  {}  {} measurement(s)", d.id, d.created, d.device_model, d.results.len())
+                    }
                     Err(e) => println!("{id}  unreadable: {e}"),
                 }
             }
@@ -345,7 +361,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             let r = couchlab::capabilities::assess(&snap);
             let p = &r.platform;
             println!(
-                "{} — Android {} (API {}){}",
+                "{}, Android {} (API {}){}",
                 p.platform.label(),
                 p.android_release.as_deref().unwrap_or("?"),
                 p.sdk.map_or("?".into(), |v| v.to_string()),
@@ -374,6 +390,7 @@ fn run(mut args: Vec<String>) -> CliResult {
         "companion" => {
             let reinstall = take_flag(&mut args, "--uninstall-first");
             let action = args.first().cloned();
+            no_extra(args.get(1..).unwrap_or_default())?;
             let adb = device(&g, &store)?;
             let snap = couchlab::snapshot::Snapshot::read(&adb).map_err(fmt)?;
             let configured = store.load_config().map_err(|e| e.to_string())?.companion_apk;
@@ -401,6 +418,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             }
         }
         "profiles" => {
+            no_extra(&args)?;
             for p in optimizer::profiles() {
                 let mut tag = if p.experimental { " (experimental)" } else { "" }.to_string();
                 if p.accepts_packages {
@@ -434,15 +452,7 @@ fn run(mut args: Vec<String>) -> CliResult {
             if !yes {
                 return Err("refusing to apply without --yes".into());
             }
-            let inv = couchlab::inventory::collect(&adb).map_err(fmt)?;
-            let outcome = optimizer::apply(
-                &adb,
-                &store,
-                &items,
-                inv.model.value().map_or("", |s| s.as_str()),
-                inv.build_fingerprint.value().map_or("", |s| s.as_str()),
-            )
-            .map_err(fmt)?;
+            let outcome = optimizer::apply(&adb, &store, &items).map_err(fmt)?;
             print_journal(&outcome.journal);
             println!("Journal {} saved. Undo with `couchlab restore {}`.", outcome.journal.id, outcome.journal.id);
             Ok(())
@@ -454,18 +464,19 @@ fn run(mut args: Vec<String>) -> CliResult {
                 .map(|p| PackageName::parse(p))
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
+            let runs = launch_runs(&mut args)?;
             let changes = changes_from_args(&mut args)?;
             no_extra(&args)?;
             let adb = device(&g, &store)?;
             let companion = couchlab::snapshot::Snapshot::read(&adb).map_err(fmt)?.companion.is_some();
             let req = DiagnosisRequest {
                 launch_packages: measure,
-                launch_opts: BenchOptions { runs: 5, ..BenchOptions::default() },
+                launch_opts: BenchOptions { runs, ..BenchOptions::default() },
                 shell_runs: 10,
                 navigation: companion,
                 ..Default::default()
             };
-            let before = diagnosis::run(&adb, &req, &mut |s| eprintln!("… before: {s}")).map_err(fmt)?;
+            let before = diagnosis::run(&adb, &req, &mut |s| eprintln!("... before: {s}")).map_err(fmt)?;
             store.save(Kind::Run, &before.id, &before).map_err(|e| e.to_string())?;
             let items = optimizer::plan(&adb, changes).map_err(fmt)?;
             for i in &items {
@@ -487,44 +498,54 @@ fn run(mut args: Vec<String>) -> CliResult {
                     return Ok(());
                 }
             }
-            let outcome = optimizer::apply(&adb, &store, &items, &before.device_model, &before.device_fingerprint)
-                .map_err(fmt)?;
+            let outcome = optimizer::apply(&adb, &store, &items).map_err(fmt)?;
             print_journal(&outcome.journal);
             std::thread::sleep(std::time::Duration::from_secs(3));
-            let after = diagnosis::run(&adb, &req, &mut |s| eprintln!("… after: {s}")).map_err(fmt)?;
+            let after = diagnosis::run(&adb, &req, &mut |s| eprintln!("... after: {s}")).map_err(fmt)?;
             store.save(Kind::Run, &after.id, &after).map_err(|e| e.to_string())?;
             print!("{}", report::compare_markdown(&before, &after));
             println!("Undo with `couchlab restore {}`.", outcome.journal.id);
             Ok(())
         }
         "journals" => {
+            if let Some(id) = args.first() {
+                no_extra(&args[1..])?;
+                let j: Journal = store.load(Kind::Journal, id).map_err(|e| e.to_string())?;
+                print_journal(&j);
+                return Ok(());
+            }
             for id in store.list(Kind::Journal).map_err(|e| e.to_string())? {
                 match store.load::<Journal>(Kind::Journal, &id) {
-                    Ok(j) => println!(
-                        "{}  {}  {} change(s){}",
-                        j.id,
-                        j.device_model,
-                        j.entries.len(),
-                        j.restored_at.map(|t| format!(", restored {t}")).unwrap_or_default()
-                    ),
+                    Ok(j) => {
+                        let state = match (j.restorable().len(), &j.restored_at) {
+                            (0, Some(t)) => format!("undone {t}"),
+                            (0, None) => "nothing to undo".into(),
+                            (n, _) => format!("{n} can be undone"),
+                        };
+                        println!("{}  {}  {}  {} change(s), {state}", j.id, j.created, j.device_model, j.entries.len())
+                    }
                     Err(e) => println!("{id}  unreadable: {e}"),
                 }
             }
             Ok(())
         }
         "restore" => {
+            let entries = take_all(&mut args, "--entry")?
+                .iter()
+                .map(|n| n.parse::<usize>().ok().filter(|n| *n >= 1).map(|n| n - 1))
+                .collect::<Option<Vec<_>>>()
+                .ok_or("--entry needs an entry number from `couchlab journals JOURNAL_ID`, starting at 1")?;
             let id = one_arg(&args, "JOURNAL_ID")?;
             let adb = device(&g, &store)?;
             let journal: Journal = store.load(Kind::Journal, &id).map_err(|e| e.to_string())?;
-            let inv = couchlab::inventory::collect(&adb).map_err(fmt)?;
-            if inv.build_fingerprint.value().is_some_and(|fp| *fp != journal.device_fingerprint) {
-                return Err("the connected TV is not the one these changes were made on".into());
-            }
             let snap = couchlab::snapshot::Snapshot::read(&adb).map_err(fmt)?;
-            if journal.device_key.as_ref().is_some_and(|k| *k != snap.device_key()) {
+            let other_build = snap.fingerprint() != journal.device_fingerprint;
+            let other_unit = journal.device_key.as_ref().is_some_and(|k| *k != snap.device_key());
+            if other_build || other_unit {
                 return Err("the connected TV is not the one these changes were made on".into());
             }
-            let j = optimizer::restore(&adb, &store, &id).map_err(fmt)?;
+            let only = (!entries.is_empty()).then_some(entries.as_slice());
+            let j = optimizer::restore_entries(&adb, &store, &id, only).map_err(fmt)?;
             print_journal(&j);
             Ok(())
         }
@@ -551,13 +572,13 @@ fn changes_from_args(args: &mut Vec<String>) -> Result<Vec<Change>, String> {
 }
 
 fn print_journal(j: &Journal) {
-    for e in &j.entries {
+    for (n, e) in j.entries.iter().enumerate() {
         let mark = match e.status {
             EntryStatus::Applied | EntryStatus::Restored if e.verified => "ok",
             EntryStatus::Skipped | EntryStatus::RestoreSkipped => "skipped",
             _ => "CHECK",
         };
-        println!("[{mark}] {} — {:?}: {}", e.change.describe(), e.status, e.message);
+        println!("{:>3}. [{mark}] {}: {:?}. {}", n + 1, e.change.describe(), e.status, e.message);
     }
 }
 
