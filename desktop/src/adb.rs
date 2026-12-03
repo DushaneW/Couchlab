@@ -151,10 +151,10 @@ fn spawn_reader<R: Read + Send + 'static>(pipe: Option<R>) -> Reader {
                     Ok(0) => break,
                     Ok(n) => {
                         let Ok(mut b) = shared.lock() else { break };
-                        if b.len() + n > MAX_OUTPUT {
-                            break;
-                        }
-                        b.extend_from_slice(&chunk[..n]);
+                        // Keep reading past the cap: a full pipe would block the
+                        // process until it hit the timeout.
+                        let room = MAX_OUTPUT.saturating_sub(b.len());
+                        b.extend_from_slice(&chunk[..n.min(room)]);
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                     // A read error ends collection; the exit code still reports failure.
@@ -655,6 +655,15 @@ mod tests {
         assert!(out.success());
         assert_eq!(out.stdout.trim(), "started");
         assert!(start.elapsed() < Duration::from_secs(6));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn output_over_the_cap_is_truncated_not_stalled() {
+        let script = format!("head -c {} /dev/zero", MAX_OUTPUT + 1024 * 1024);
+        let out = run(Path::new("/bin/sh"), &["-c".into(), script], DEFAULT_TIMEOUT).unwrap();
+        assert!(out.success());
+        assert_eq!(out.stdout.len(), MAX_OUTPUT);
     }
 
     #[test]
