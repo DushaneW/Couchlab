@@ -1,11 +1,11 @@
 # Compatibility
 
-Since 0.2.0 Couchlab decides what it can do from the device's own reports (`couchlab doctor`), not from the brand. Statuses used for devices: **Verified**, **Verified with limitations**, **Emulator-tested**, **Expected compatible**, **Unsupported**, **Unknown**. As of 0.3.0 the highest status is *Emulator-tested* (Android TV 11); no physical device has been tested.
+Since 0.2.0 Couchlab decides what it can do from the device's own reports (`couchlab doctor`), not from the brand. Statuses used for devices: Verified, Verified with limitations, Emulator-tested, Expected compatible, Unsupported, Unknown. As of 0.3.0 the highest status is *Emulator-tested* (Android TV 11); no physical device has been tested.
 
 | Device family | Status | Basis |
 |---|---|---|
 | Google TV (Chromecast with Google TV, Google TV Streamer, Sony/TCL/Hisense/Philips Google TV sets) | Expected compatible | adb + documented commands; simulator only |
-| Android TV 11 (Google's emulator image) | **Emulator-tested** (0.3.0) | see `test-report.md`; Clean Home does not take effect there |
+| Android TV 11 (Google's emulator image) | Emulator-tested (0.3.0) | see `test-report.md`; Clean Home does not take effect there |
 | Android TV 9–11 (Sony, Philips, Xiaomi Mi Box, NVIDIA Shield) | Expected compatible | emulator result for 11; real devices untested |
 | Android TV 6–8 | Expected compatible with limits | launch timing needs Android 7; per-app storage needs 8 |
 | Android TV 5.x | Unsupported for the TV app (API 23 minimum); desktop inventory expected to work | |
@@ -13,17 +13,13 @@ Since 0.2.0 Couchlab decides what it can do from the device's own reports (`couc
 | China-market TCL without GMS | Unknown | reported to reject third-party launchers (CleanYourTV #37) |
 | Samsung Tizen, LG webOS, Roku, Apple TV | Unsupported | see `platforms.md` |
 
-Status values:
-
-- **Tested** — exercised on that platform with the stated method.
-- **Simulated** — exercised against `couchlab-fake-adb`, which emits the documented output formats of the Android tools. Not a real device.
-- **Unverified** — expected to work from documentation; never run.
+For the desktop executable, TV app and features below, **Tested** means exercised on that platform with the stated method, **Simulated** means exercised against `couchlab-fake-adb` (which emits the documented output formats of the Android tools, not a real device), and **Unverified** means expected to work from documentation but never run.
 
 ## Desktop executable
 
 | Platform | Status | Method |
 |---|---|---|
-| Linux x86-64 (Ubuntu 24.04) | Tested | `cargo test` (56 tests); CLI run against real adb 34.0.4 with no device |
+| Linux x86-64 (Ubuntu 24.04) | Tested | `cargo test` in CI; CLI run against real adb 34.0.4 with no device (0.1.0) |
 | Windows 11 x86-64 | Tested (0.3.0) | Built natively; full test suite, UI in a browser, installer smoke test, CLI and UI against the Android TV 11 emulator. Windows 10: Unverified |
 | macOS | Unverified | Not built |
 
@@ -52,10 +48,6 @@ Status values:
 ## Physical devices
 
 No physical TV has been tested. Contributions should add rows here with: model, Android/Google TV version, build fingerprint prefix, what was tested, and the redacted Couchlab report.
-
-| Model | OS | Tested features | Result | Reporter |
-|---|---|---|---|---|
-| — | — | — | — | — |
 
 ## Known platform constraints (from public sources, not verified here)
 
