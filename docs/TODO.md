@@ -1,8 +1,8 @@
 # Remaining work
 
-Ordered by value. Items marked **needs hardware** cannot be finished without a real device or emulator. What 0.3.0 completed is in [changelog-0.3.0.md](changelog-0.3.0.md).
+Ordered by value. What 0.3.0 completed is in [CHANGELOG.md](../CHANGELOG.md).
 
-## 1. Validation (blocks any "verified" claim) — needs hardware
+## 1. Validation on hardware (blocks any "verified" claim)
 - [x] Run the APK on the Android TV 11 emulator: home, settings with D-pad (13 options, scrolling), ambient, screensaver as a real dream, images, gfxinfo frame stats, navigation key events. Found and fixed nine bugs (see test-report.md).
 - [ ] On the emulator, still: playlist rotation over a real hour, the automatic low-power switch on a slower configuration, launch-failure handling on the home screen, Android TV 9 and 12+ images, a Google TV image.
 - [ ] Settings screen: refresh the image count when images arrive while it is open (it updates on the next visit).
