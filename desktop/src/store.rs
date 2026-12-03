@@ -179,7 +179,17 @@ impl Store {
         platform: &str,
     ) -> io::Result<DeviceRecord> {
         let key = device_key(serial, fingerprint);
-        let mut all = self.load_devices().unwrap_or_default();
+        let mut all = match self.load_devices() {
+            Ok(all) => all,
+            // Start a new registry, but keep the unreadable one so the names
+            // the user gave their TVs can still be recovered by hand.
+            Err(e) if e.kind() == io::ErrorKind::InvalidData => {
+                let p = self.root.join("devices.json");
+                fs::rename(&p, p.with_extension("json.corrupt"))?;
+                Vec::new()
+            }
+            Err(e) => return Err(e),
+        };
         let now = iso8601(unix_now());
         let rec = match all.iter_mut().find(|d| d.key == key) {
             Some(d) => {
@@ -322,6 +332,17 @@ mod tests {
         store.save(Kind::Run, "20270101T000000Z-b-000000", &serde_json::json!({"x": 2})).unwrap();
         assert_eq!(store.list(Kind::Run).unwrap()[0], "20270101T000000Z-b-000000");
         assert!(store.path(Kind::Run, "../../x").is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn corrupt_device_registry_is_kept_aside() {
+        let dir = std::env::temp_dir().join(format!("couchlab-store-{}", new_id("reg")));
+        let store = Store::open(dir.clone()).unwrap();
+        fs::write(dir.join("devices.json"), b"[{\"key\": ").unwrap();
+        let rec = store.touch_device("SER1", "Model", "fp", "Google TV").unwrap();
+        assert_eq!(store.load_devices().unwrap(), vec![rec]);
+        assert_eq!(fs::read(dir.join("devices.json.corrupt")).unwrap(), b"[{\"key\": ");
         fs::remove_dir_all(dir).unwrap();
     }
 }
