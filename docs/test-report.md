@@ -1,4 +1,4 @@
-# Test report — Couchlab 0.3.0 (unreleased)
+# Test report: Couchlab 0.3.0 (unreleased)
 
 Run on 2026-10-24 on Windows 11. This report records what was run and the result; it makes no claim about devices that were not used. The 0.2.0 report (Ubuntu, Wine) is in the git history.
 
@@ -16,7 +16,7 @@ Run on 2026-10-24 on Windows 11. This report records what was run and the result
 | Physical TVs | none |
 | Android emulator | 37.2.12, Android TV 11 (API 30) x86 image; see below |
 
-The tools ran inside the Claude desktop app's package container, which redirects `%LOCALAPPDATA%` writes to its own folder. The installer test below therefore exercised the installer itself but not a normal user account.
+The tools ran inside a packaged-app container that redirects `%LOCALAPPDATA%` writes to its own folder. The installer test below therefore exercised the installer itself but not a normal user account.
 
 ## Results
 

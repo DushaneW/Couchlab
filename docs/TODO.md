@@ -9,7 +9,7 @@ Ordered by value. Items marked **needs hardware** cannot be finished without a r
 - [ ] One Google TV device and one Android TV 9–11 device: full `couchlab diagnose --deep`, quick scan columns against what the TV's own storage screen shows, apply + restore of each profile, one-click optimize, `couchlab companion install` and the UI button, images via the provider, mDNS discovery and pairing, whether "Couchlab as home screen" can take effect anywhere (it did not on the emulator).
 - [ ] One Fire TV (Fire OS 7 and 8): check detection, `ro.build.mktg.fireos` value, which packages refuse disable, screensaver behaviour.
 - [x] Run `couchlab.exe` on real Windows 11 (0.3.0 was developed and tested on Windows 11).
-- [ ] Run the installer, the windowless app and single-instance handover on a clean Windows 10 and 11 user account (only exercised inside the build machine's app container so far; see test-report.md).
+- [ ] Run the installer, the windowless app and single-instance handover on a clean Windows 10 and 11 user account (so far only inside a packaged-app container; see test-report.md).
 - [ ] Record results in `compatibility.md` using the statuses Verified / Verified with limitations / Emulator-tested / Expected compatible / Unsupported / Unknown.
 - [ ] Capture real (redacted) command output from those devices as additional fixtures, in particular `dumpsys diskstats`, `dumpsys meminfo` and `adb mdns services` with devices present.
 
