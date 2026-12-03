@@ -2,7 +2,7 @@
 
 ## Desktop executable (`couchlab`)
 
-Statically linked Rust crates. All are dual- or multi-licensed; Couchlab uses them under the MIT or Apache-2.0 option (Apache-2.0 text: `LICENSE`; MIT text: `licenses/MIT.txt`).
+Statically linked Rust crates. Where a crate offers a choice, Couchlab uses it under the MIT or Apache-2.0 option (Apache-2.0 text: `LICENSE`; MIT text: `licenses/MIT.txt`). sha1_smol is under the BSD 3-Clause licence only; its text and copyright notice are in `licenses/BSD-3-Clause-sha1_smol.txt`.
 
 | Crate | Version | License | Source |
 |---|---|---|---|
@@ -10,6 +10,9 @@ Statically linked Rust crates. All are dual- or multi-licensed; Couchlab uses th
 | serde_json | 1.0.154 | MIT OR Apache-2.0 | https://github.com/serde-rs/json |
 | tiny_http | 0.12.0 | MIT OR Apache-2.0 | https://github.com/tiny-http/tiny-http |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
+| sha1_smol | 1.0.1 | BSD-3-Clause | https://github.com/mitsuhiko/sha1-smol |
+| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | https://github.com/Frommi/miniz_oxide |
+| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | https://github.com/oyvindln/adler2 |
 | ascii | 1.1.0 | Apache-2.0 OR MIT | https://github.com/tomprogrammer/rust-ascii |
 | chunked_transfer | 1.5.0 | MIT OR Apache-2.0 | https://github.com/frewsxcv/rust-chunked-transfer |
 | httpdate | 1.0.3 | MIT OR Apache-2.0 | https://github.com/pyfisch/httpdate |
