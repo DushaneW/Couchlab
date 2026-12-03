@@ -735,6 +735,7 @@ pub fn apply(
                 message: "No prior state could be read.".into(),
                 at,
             });
+            save(&journal)?;
             continue;
         };
         if let Some(reason) =

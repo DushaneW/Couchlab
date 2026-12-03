@@ -542,6 +542,17 @@ fn refused_disable_is_recorded_as_failed() {
 }
 
 #[test]
+fn skipped_entries_reach_the_saved_journal() {
+    let env = Env::new("skipsave", |_| {});
+    let adb = env.device();
+    let items = optimizer::plan(&adb, vec![disable("org.example.not.installed")]).unwrap();
+    let j = optimizer::apply(&adb, &env.store, &items, "Sim", "fp").unwrap().journal;
+    assert_eq!(j.entries[0].status, EntryStatus::Skipped);
+    let saved: Journal = env.store.load(Kind::Journal, &j.id).unwrap();
+    assert_eq!(saved.entries.len(), 1);
+}
+
+#[test]
 fn pending_entry_from_a_crash_is_restored() {
     let env = Env::new("crash", |_| {});
     let adb = env.device();
