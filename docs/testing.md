@@ -20,7 +20,7 @@ scripts/build-windows-cross.sh --test
 
 On Windows, `tv/build.sh` runs in Git Bash (set `ANDROID_JAR`, `JUNIT_JAR`, `HAMCREST_JAR` with forward slashes, `D8=d8.bat`, `APKSIGNER=apksigner.bat`), and `scripts/build-windows.ps1` runs everything above plus the installer.
 
-CI runs the desktop checks on Linux and Windows, the MSRV build on Linux, and the TV tests and APK build on Linux.
+CI runs the desktop checks on Linux, Windows and macOS, the MSRV build on Linux, and the TV tests and APK build on Linux.
 
 ## What is covered
 
