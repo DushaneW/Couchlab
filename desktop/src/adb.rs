@@ -363,7 +363,12 @@ pub fn parse_mdns_services(out: &str) -> Vec<MdnsService> {
     out.lines()
         .filter(|l| !l.starts_with("List of") && !l.starts_with('*'))
         .filter_map(|line| {
-            let f: Vec<&str> = line.split_whitespace().collect();
+            // adb separates the fields with tabs; instance names may contain spaces.
+            let f: Vec<&str> = if line.contains('\t') {
+                line.split('\t').map(str::trim).filter(|f| !f.is_empty()).collect()
+            } else {
+                line.split_whitespace().collect()
+            };
             let [name, kind, addr] = f.as_slice() else { return None };
             let kind = match kind.trim_end_matches('.') {
                 "_adb-tls-pairing._tcp" => MdnsKind::Pairing,
@@ -673,7 +678,7 @@ mod tests {
                    List of discovered mdns services\n\
                    adb-SIM123-AbCd\t_adb-tls-pairing._tcp\t192.168.1.30:37123\n\
                    adb-SIM123-AbCd\t_adb-tls-connect._tcp.\t192.168.1.30:41000\n\
-                   old-tv\t_adb._tcp\t192.168.1.31:5555\n\
+                   Living Room TV\t_adb._tcp\t192.168.1.31:5555\n\
                    printer\t_ipp._tcp\t192.168.1.40:631\n\
                    evil\t_adb-tls-connect._tcp\t1.2.3.4:5555;rm\n\
                    \n";
@@ -683,6 +688,7 @@ mod tests {
         assert_eq!(s[1].kind, MdnsKind::Connect);
         assert_eq!(s[1].address.to_string(), "192.168.1.30:41000");
         assert_eq!(s[2].kind, MdnsKind::Legacy);
+        assert_eq!(s[2].name, "Living Room TV");
         assert_eq!(serde_json::to_value(&s[0]).unwrap()["address"], "192.168.1.30:37123");
     }
 
