@@ -48,6 +48,20 @@ Completes the non-hardware part of the 0.2.0 plan: installation for non-develope
 - UI: results printed a stray "null" when there were no errors; a pasted link from a restarted Couchlab kept using the old session token.
 - The "Get adb" help text pointed to a feature that did not exist yet.
 
+### Review fixes
+- adb output past the 16 MB cap is now drained instead of stalling the command until its timeout.
+- mDNS services with spaces in their name ("Living Room TV") are no longer dropped, and wirelessly paired TVs count as network devices.
+- USB devices that adb has no permission to open are reported with udev help instead of as unknown.
+- A change skipped for lack of prior state is saved to the journal like the others.
+- An unreadable `devices.json` is kept as `devices.json.corrupt` instead of being overwritten.
+- Redacted JSON exports leave out the device key.
+- A failed timed launch force-stops the app and returns to the home screen.
+- On TVs before Android 8 the quick scan takes free space from `df` when `dumpsys diskstats` has none.
+- Sizes under 1 MB are shown in KB instead of "0 MB".
+- CLI: `couchlab journals [ID]` and `couchlab restore ID [--entry N]...` undo selected entries; history and journals show dates and undo state; `optimize --runs N`; stray arguments and bad numbers are refused with a message; `couchlab help`.
+- The installer installs the licence texts that the notices refer to.
+- Dependencies: getrandom 0.4 and lockfile updates within semver. CI also runs on macOS.
+
 ### Found on the Android TV 11 emulator
 - The settings screen was not exported, so "Open settings" from the computer was refused.
 - Images to the TV: from Android 11 the adb shell may not write into another app's `Android/data` folder. The TV app now has a write-only provider that only adb's shell can use (it requires WRITE_SECURE_SETTINGS); Couchlab sends images with `content write` on Android 10+ and keeps `adb push` for older TVs. Image names from the browser are URL-decoded.
